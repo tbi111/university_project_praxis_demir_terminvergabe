@@ -1,6 +1,6 @@
 # architecture.md
 
-Stand: 19.12.2026, nach F-007 (Phase 1 abgeschlossen, Phase 2 läuft).
+Stand: 19.12.2026, nach F-008 (Phase 1 und 2 abgeschlossen).
 
 ## Stack
 
@@ -26,11 +26,12 @@ Die App ist in drei Schichten aufgeteilt. Die Seiten unter `src/app/` zeigen nur
 - `src/lib/abwesenheit.ts`: Abwesenheiten anlegen, prüfen und löschen sowie die betroffenen Termine finden.
 - `src/lib/nachrichten.ts`: legt Bestätigung, Erinnerung und Absage an. Mit Einwilligung als SMS, sonst als Brief. Die SMS ist ein Platzhalter ohne Anbieter (Nachr. 10).
 - `src/lib/noshow.ts`: markiert Nichterscheinen, zählt in einem rollierenden Zwölf-Monats-Fenster, legt beim dritten Mal einen Fall zur Prüfung an und setzt die Sperre erst, wenn die MFA es bestätigt (BR4, W1).
+- `src/lib/pvs.ts`: Verbindung zur Praxissoftware. Fällt sie aus, ist online nichts buchbar und nichts wird zwischengespeichert (BR5). Der Ausfall wird im Praxisbereich simuliert.
 - `src/lib/slots.ts`: berechnet freie Zeiten aus den Sprechzeiten. Die Akutsprechstunde bekommt nur Akutblöcke, alle anderen Terminarten nur normale Sprechzeiten. Belegte Zeiten fallen weg.
 - `src/lib/zeit.ts`: rechnet alle Zeiten in Europe/Berlin, auch über die Zeitumstellung.
 - `src/lib/sitzung.ts`: drei getrennte Anmeldungen über signierte Cookies für Patient:innen, Praxisteam und Ärzt:innen. Patient:innen bleiben 30 Minuten angemeldet, die anderen einen Arbeitstag lang. Ein Cookie gilt jeweils nur für seinen Bereich.
 - `prisma/schema.prisma`: Datenmodell. `prisma/seed.ts` legt erfundene Testdaten an.
-- `tests/`: Tests für BR1, BR2, BR3, den Schutz vor Doppelbuchungen, den Praxisbereich, die Abwesenheiten, die Rechte bei Notizen und Vertretung und die No-Show-Zählung.
+- `tests/`: Tests für BR1, BR2, BR3, den Schutz vor Doppelbuchungen, den Praxisbereich, die Abwesenheiten, die Rechte bei Notizen und Vertretung die No-Show-Zählung, die Nachrichten und den Ausfall der Praxissoftware.
 
 ## Doppelbuchungen
 

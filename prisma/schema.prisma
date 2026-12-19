@@ -1,4 +1,4 @@
-// Datenmodell der Praxis Demir & Kollegen (Stand F-007).
+// Datenmodell der Praxis Demir & Kollegen (Stand F-008).
 // Änderungen nur als Migration: npx prisma migrate dev
 
 generator client {
@@ -165,4 +165,12 @@ model Nachricht {
 
   @@index([status, kanal])
   @@index([terminId, art])
+}
+
+// Verbindung zur Praxissoftware (BR5). Es gibt genau einen Eintrag, ohne Eintrag gilt sie als verbunden.
+// Eine echte Schnittstelle gibt es noch nicht, der Ausfall wird im Praxisbereich simuliert.
+model Praxissoftware {
+  id          Int      @id @default(1)
+  verbunden   Boolean  @default(true)
+  geaendertAm DateTime
 }

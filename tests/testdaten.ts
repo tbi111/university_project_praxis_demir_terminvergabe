@@ -4,6 +4,7 @@ export const db: Db = erstellePrisma("file:./prisma/test.db");
 
 /** Kleiner, fester Datenbestand für die Tests (erfundene Personen). */
 export async function testdatenAnlegen() {
+  await db.praxissoftware.deleteMany();
   await db.nachricht.deleteMany();
   await db.sperrpruefung.deleteMany();
   await db.notiz.deleteMany();

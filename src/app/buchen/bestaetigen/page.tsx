@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { CalendarCheck } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { sitzungPatientId } from "@/lib/sitzung";
+import { pvsVerbunden } from "@/lib/pvs";
 import { formatTag, formatUhrzeit } from "@/lib/zeit";
 import { Schrittleiste } from "@/components/schrittleiste";
 import { Karte, Laden, Seitentitel, knopfHaupt, knopfNeben } from "@/components/ui";
@@ -25,6 +26,8 @@ async function Inhalt({ suche }: { suche: Promise<{ r?: string }> }) {
   const patientId = await sitzungPatientId();
   if (!patientId) redirect("/buchen");
   const { r } = await suche;
+  // Die Terminseite zeigt dann den Hinweis zum Ausfall (BR5)
+  if (!(await pvsVerbunden(prisma))) redirect("/buchen/termin");
   const reservierung = r
     ? await prisma.reservierung.findUnique({ where: { id: r }, include: { arzt: true, terminart: true } })
     : null;

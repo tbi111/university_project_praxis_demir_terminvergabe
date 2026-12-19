@@ -1,12 +1,14 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { CalendarDays, CalendarOff, LogOut, MessageSquareText, ShieldAlert, UserPlus } from "lucide-react";
+import { CalendarDays, CalendarOff, LogOut, MessageSquareText, ShieldAlert, Unplug, UserPlus } from "lucide-react";
 import { offeneTermineGesamt } from "@/lib/abwesenheit";
 import { anzahlOffeneBriefe } from "@/lib/nachrichten";
 import { anzahlOffenePruefungen } from "@/lib/noshow";
 import { prisma } from "@/lib/prisma";
-import { praxisAbmelden } from "./aktionen";
+import { pvsVerbunden } from "@/lib/pvs";
+import { knopfNeben, Meldung } from "@/components/ui";
+import { praxisAbmelden, pvsUmschalten } from "./aktionen";
 
 async function OffeneBadge() {
   await connection();
@@ -41,6 +43,30 @@ async function BriefBadge() {
   );
 }
 
+async function PvsStatus() {
+  await connection();
+  const verbunden = await pvsVerbunden(prisma);
+  const knopf = (
+    <form action={pvsUmschalten}>
+      <input type="hidden" name="verbunden" value={verbunden ? "nein" : "ja"} />
+      <button className={knopfNeben}>
+        <Unplug aria-hidden className="size-4" />
+        {verbunden ? "Ausfall der Praxissoftware simulieren" : "Verbindung wiederherstellen"}
+      </button>
+    </form>
+  );
+  if (verbunden) return <div className="mb-6 flex justify-end">{knopf}</div>;
+  return (
+    <Meldung art="fehler">
+      <p className="mb-3 font-medium">
+        Praxissoftware nicht erreichbar (Simulation). Online kann gerade niemand buchen, am Telefon vergebene Termine bitte mit der
+        Praxissoftware abgleichen.
+      </p>
+      {knopf}
+    </Meldung>
+  );
+}
+
 export function PraxisKopf({ aktiv }: { aktiv: "kalender" | "neu" | "abwesenheiten" | "pruefung" | "nachrichten" }) {
   const reiter = (href: string, name: string, an: boolean, Icon: typeof CalendarDays, extra?: React.ReactNode) => (
     <Link
@@ -54,43 +80,48 @@ export function PraxisKopf({ aktiv }: { aktiv: "kalender" | "neu" | "abwesenheit
     </Link>
   );
   return (
-    <nav className="mb-8 flex flex-wrap items-center justify-between gap-3 border-b border-linie pb-4">
-      <div className="flex gap-2">
-        {reiter("/praxis/kalender", "Kalender", aktiv === "kalender", CalendarDays)}
-        {reiter("/praxis/neu", "Termin anlegen", aktiv === "neu", UserPlus)}
-        {reiter(
-          "/praxis/abwesenheiten",
-          "Abwesenheiten",
-          aktiv === "abwesenheiten",
-          CalendarOff,
-          <Suspense fallback={null}>
-            <OffeneBadge />
-          </Suspense>,
-        )}
-        {reiter(
-          "/praxis/pruefung",
-          "Prüfung",
-          aktiv === "pruefung",
-          ShieldAlert,
-          <Suspense fallback={null}>
-            <PruefungBadge />
-          </Suspense>,
-        )}
-        {reiter(
-          "/praxis/nachrichten",
-          "Nachrichten",
-          aktiv === "nachrichten",
-          MessageSquareText,
-          <Suspense fallback={null}>
-            <BriefBadge />
-          </Suspense>,
-        )}
-      </div>
-      <form action={praxisAbmelden}>
-        <button className="inline-flex items-center gap-1.5 text-sm text-gedaempft hover:text-petrol">
-          <LogOut aria-hidden className="size-4" /> Abmelden
-        </button>
-      </form>
-    </nav>
+    <>
+      <nav className="mb-8 flex flex-wrap items-center justify-between gap-3 border-b border-linie pb-4">
+        <div className="flex gap-2">
+          {reiter("/praxis/kalender", "Kalender", aktiv === "kalender", CalendarDays)}
+          {reiter("/praxis/neu", "Termin anlegen", aktiv === "neu", UserPlus)}
+          {reiter(
+            "/praxis/abwesenheiten",
+            "Abwesenheiten",
+            aktiv === "abwesenheiten",
+            CalendarOff,
+            <Suspense fallback={null}>
+              <OffeneBadge />
+            </Suspense>,
+          )}
+          {reiter(
+            "/praxis/pruefung",
+            "Prüfung",
+            aktiv === "pruefung",
+            ShieldAlert,
+            <Suspense fallback={null}>
+              <PruefungBadge />
+            </Suspense>,
+          )}
+          {reiter(
+            "/praxis/nachrichten",
+            "Nachrichten",
+            aktiv === "nachrichten",
+            MessageSquareText,
+            <Suspense fallback={null}>
+              <BriefBadge />
+            </Suspense>,
+          )}
+        </div>
+        <form action={praxisAbmelden}>
+          <button className="inline-flex items-center gap-1.5 text-sm text-gedaempft hover:text-petrol">
+            <LogOut aria-hidden className="size-4" /> Abmelden
+          </button>
+        </form>
+      </nav>
+    <Suspense fallback={null}>
+      <PvsStatus />
+    </Suspense>
+    </>
   );
 }

@@ -1,5 +1,6 @@
 import type { Db } from "./prisma";
 import { legeNachrichtAn } from "./nachrichten";
+import { pvsVerbunden } from "./pvs";
 import { berechneFreieSlots, ueberschneidet, type Belegung, type Tagesslots } from "./slots";
 import { berlinTag, istGueltigerTag, plusMinuten, tagPlus } from "./zeit";
 
@@ -101,6 +102,8 @@ export async function freieSlots(
   db: Db,
   params: { arztId: number; terminartId: number; abTag: string; tage: number; jetzt: Date; patientId?: number; modus?: Modus },
 ): Promise<Tagesslots[] | null> {
+  // Ohne Verbindung zur Praxissoftware gibt es online keine Zeiten, am Telefon schon (BR5)
+  if (params.modus !== "praxis" && !(await pvsVerbunden(db))) return null;
   const angebot = await ladeAngebot(db, params.arztId, params.terminartId, params.modus);
   if (!angebot) return null;
   const heute = berlinTag(params.jetzt);
@@ -124,13 +127,14 @@ export async function freieSlots(
 
 // ---------- Reservieren und Buchen ----------
 
-export type Reservierungsergebnis = { ok: true; reservierungId: string } | { ok: false; grund: "nicht_buchbar" | "belegt" };
+export type Reservierungsergebnis = { ok: true; reservierungId: string } | { ok: false; grund: "nicht_buchbar" | "belegt" | "ausfall" };
 
 export async function reserviere(
   db: Db,
   params: { patientId: number; arztId: number; terminartId: number; beginn: Date; jetzt: Date },
 ): Promise<Reservierungsergebnis> {
   const { patientId, arztId, terminartId, beginn, jetzt } = params;
+  if (!(await pvsVerbunden(db))) return { ok: false, grund: "ausfall" };
   const patient = await ladeOnlinePatient(db, patientId);
   const angebot = await ladeAngebot(db, arztId, terminartId);
   if (!patient || !angebot) return { ok: false, grund: "nicht_buchbar" };
@@ -142,6 +146,8 @@ export async function reserviere(
 
   const ende = plusMinuten(beginn, angebot.terminart.dauerMinuten);
   return db.$transaction(async (tx) => {
+    // Noch einmal in der Transaktion, falls die Verbindung gerade eben ausgefallen ist
+    if (!(await pvsVerbunden(tx as unknown as Db))) return { ok: false as const, grund: "ausfall" as const };
     await tx.reservierung.deleteMany({ where: { OR: [{ patientId }, { ablaufAm: { lte: jetzt } }] } });
     const konflikte = await belegungen(tx as unknown as Db, arztId, plusMinuten(beginn, -1), ende, jetzt);
     if (konflikte.some((b) => ueberschneidet({ beginn, ende }, b))) return { ok: false as const, grund: "belegt" as const };
@@ -152,11 +158,12 @@ export async function reserviere(
   });
 }
 
-export type Buchungsergebnis = { ok: true; terminId: number } | { ok: false; grund: "nicht_gefunden" | "abgelaufen" | "belegt" };
+export type Buchungsergebnis = { ok: true; terminId: number } | { ok: false; grund: "nicht_gefunden" | "abgelaufen" | "belegt" | "ausfall" };
 
 export async function bucheReservierung(db: Db, params: { reservierungId: string; patientId: number; jetzt: Date }): Promise<Buchungsergebnis> {
   const { reservierungId, patientId, jetzt } = params;
   return db.$transaction(async (tx) => {
+    if (!(await pvsVerbunden(tx as unknown as Db))) return { ok: false as const, grund: "ausfall" as const };
     const r = await tx.reservierung.findUnique({ where: { id: reservierungId } });
     if (!r || r.patientId !== patientId) return { ok: false as const, grund: "nicht_gefunden" as const };
     if (r.ablaufAm <= jetzt) {

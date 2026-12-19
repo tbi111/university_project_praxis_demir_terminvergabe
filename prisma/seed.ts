@@ -12,6 +12,7 @@ const db = new PrismaClient({
 });
 
 async function main() {
+  await db.praxissoftware.deleteMany();
   await db.nachricht.deleteMany();
   await db.sperrpruefung.deleteMany();
   await db.notiz.deleteMany();

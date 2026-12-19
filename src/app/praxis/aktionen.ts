@@ -7,6 +7,7 @@ import { briefErledigt, erzeugeErinnerungen } from "@/lib/nachrichten";
 import { entscheideSperre, markiereNoShow, markiereWahrgenommen, nimmNoShowZurueck } from "@/lib/noshow";
 import { legeNotizAn } from "@/lib/rechte";
 import { prisma } from "@/lib/prisma";
+import { setzePvsVerbindung } from "@/lib/pvs";
 import { beendePraxisSitzung, istPraxisSitzung, praxisPasswortGesetzt, praxisPasswortStimmt, startePraxisSitzung } from "@/lib/sitzung";
 import { berlinTag } from "@/lib/zeit";
 
@@ -157,4 +158,12 @@ export async function briefAlsErledigtMarkieren(formData: FormData) {
   await nurPraxis();
   const ok = await briefErledigt(prisma, Number(formData.get("nachricht")), new Date());
   redirect(`/praxis/nachrichten?${ok ? "erledigt=1" : "fehler=erledigt"}`);
+}
+
+// ---------- F-008: Ausfall der Praxissoftware ----------
+
+export async function pvsUmschalten(formData: FormData) {
+  await nurPraxis();
+  await setzePvsVerbindung(prisma, formData.get("verbunden") === "ja", new Date());
+  redirect("/praxis/kalender");
 }

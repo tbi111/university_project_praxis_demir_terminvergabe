@@ -6,6 +6,8 @@ import { CalendarX2, ChevronLeft, ChevronRight, Clock, UserRound } from "lucide-
 import { aerzteFuerTerminart, BUCHBAR_TAGE_IM_VORAUS, freieSlots, ladeOnlinePatient, onlineTerminarten } from "@/lib/buchung";
 import { prisma } from "@/lib/prisma";
 import { sitzungPatientId } from "@/lib/sitzung";
+import { pvsVerbunden } from "@/lib/pvs";
+import { PvsHinweis } from "@/components/pvs-hinweis";
 import { berlinTag, berlinZeitpunkt, formatTag, formatUhrzeit, istGueltigerTag, tagPlus, wochentag } from "@/lib/zeit";
 import { Schrittleiste } from "@/components/schrittleiste";
 import { Karte, Laden, Meldung, Seitentitel, knopfNeben } from "@/components/ui";
@@ -41,6 +43,16 @@ async function Inhalt({ suche }: { suche: Promise<Suche> }) {
   const patientId = await sitzungPatientId();
   const patient = patientId ? await ladeOnlinePatient(prisma, patientId) : null;
   if (!patient) redirect("/buchen");
+
+  await connection();
+  if (!(await pvsVerbunden(prisma))) {
+    return (
+      <>
+        <Patientenkopf name={patient.name} aktiv="buchen" />
+        <PvsHinweis />
+      </>
+    );
+  }
 
   const { art, arzt, ab, fehler } = await suche;
   const arten = await onlineTerminarten(prisma);
