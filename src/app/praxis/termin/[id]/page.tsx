@@ -9,6 +9,7 @@ import { sichtAufTermin } from "@/lib/rechte";
 import { Notizliste, NotizFormular } from "@/components/notizen";
 import { istPraxisSitzung } from "@/lib/sitzung";
 import { berlinTag, formatTag, formatUhrzeit } from "@/lib/zeit";
+import { RezeptStatus } from "@/components/rezept-status";
 import { Karte, Laden, Meldung, Seitentitel, knopfNeben } from "@/components/ui";
 import { PraxisKopf } from "../../kopf";
 import { mfaNotiz, noShowZuruecknehmen, terminAbsagen, terminErschienen, terminNichtErschienen } from "../../aktionen";
@@ -54,7 +55,8 @@ async function Inhalt({ params, suche }: { params: Promise<{ id: string }>; such
       )}
       {zurueck && <Meldung art="hinweis">Die Markierung ist zurückgenommen. Der Termin steht wieder auf „gebucht“.</Meldung>}
       {fehler === "noch_nicht_vorbei" && <Meldung art="fehler">Der Termin liegt noch in der Zukunft und kann noch nicht als nicht erschienen gelten.</Meldung>}
-      {fehler && fehler !== "noch_nicht_vorbei" && <Meldung art="fehler">Der Status dieses Termins hat sich inzwischen geändert.</Meldung>}
+      {fehler === "zuruecknehmen" && <Meldung art="fehler">Die Markierung bleibt bestehen: Für dieses Rezept gibt es schon einen neuen Abholtermin, oder der Status hat sich geändert.</Meldung>}
+      {fehler && !["noch_nicht_vorbei", "zuruecknehmen"].includes(fehler) && <Meldung art="fehler">Der Status dieses Termins hat sich inzwischen geändert.</Meldung>}
       <div className="grid items-start gap-6 lg:grid-cols-2">
       <Karte>
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm">
@@ -72,6 +74,14 @@ async function Inhalt({ params, suche }: { params: Promise<{ id: string }>; such
           <dd className="font-medium tabular-nums">
             {termin.patient.name} (Nr. {termin.patient.id})
           </dd>
+          {sicht?.rezept && (
+            <>
+              <dt className="text-gedaempft">Rezept</dt>
+              <dd className="flex flex-wrap items-center gap-2 font-medium">
+                {sicht.rezept.medikament} <RezeptStatus status={sicht.rezept.status} />
+              </dd>
+            </>
+          )}
           <dt className="text-gedaempft">Gebucht</dt>
           <dd className="font-medium">{termin.quelle === "online" ? "online" : "telefonisch"}</dd>
           <dt className="text-gedaempft">Status</dt>

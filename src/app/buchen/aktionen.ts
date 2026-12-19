@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { bucheReservierung, identifiziere, reserviere, sageOnlineAb } from "@/lib/buchung";
 import { prisma } from "@/lib/prisma";
+import { beantrageRezept } from "@/lib/rezept";
 import { beendeSitzung, sitzungPatientId, starteSitzung } from "@/lib/sitzung";
 
 export type AnmeldeZustand = {
@@ -42,8 +43,10 @@ export async function reservierenAktion(formData: FormData) {
   const terminartId = Number(formData.get("art"));
   const beginn = new Date(String(formData.get("beginn")));
   const ab = String(formData.get("ab") ?? "");
+  const rezeptId = Number(formData.get("rezept")) || undefined;
 
-  const ergebnis = await reserviere(prisma, { patientId, arztId, terminartId, beginn, jetzt: new Date() });
+  const ergebnis = await reserviere(prisma, { patientId, arztId, terminartId, beginn, rezeptId, jetzt: new Date() });
+  if (!ergebnis.ok && rezeptId) redirect(`/buchen/rezepte/${rezeptId}?ab=${ab}&fehler=${ergebnis.grund}`);
   if (!ergebnis.ok) redirect(`/buchen/termin?art=${terminartId}&arzt=${arztId}&ab=${ab}&fehler=${ergebnis.grund}`);
   redirect(`/buchen/bestaetigen?r=${ergebnis.reservierungId}`);
 }
@@ -53,8 +56,9 @@ export async function buchenAktion(formData: FormData) {
   if (!patientId) redirect("/buchen");
   const reservierungId = String(formData.get("reservierung"));
 
+  const rezeptId = Number(formData.get("rezept")) || undefined;
   const ergebnis = await bucheReservierung(prisma, { reservierungId, patientId, jetzt: new Date() });
-  if (!ergebnis.ok) redirect(`/buchen/termin?fehler=${ergebnis.grund}`);
+  if (!ergebnis.ok) redirect(rezeptId ? `/buchen/rezepte/${rezeptId}?fehler=${ergebnis.grund}` : `/buchen/termin?fehler=${ergebnis.grund}`);
   redirect(`/buchen/fertig?t=${ergebnis.terminId}`);
 }
 
@@ -69,4 +73,23 @@ export async function absagenAktion(formData: FormData) {
   const terminId = Number(formData.get("termin"));
   const ergebnis = await sageOnlineAb(prisma, { terminId, patientId, jetzt: new Date() });
   redirect(ergebnis.ok ? "/buchen/meine-termine?abgesagt=1" : `/buchen/meine-termine?fehler=${ergebnis.grund}`);
+}
+
+export type AntragZustand = { fehler?: string; medikament?: string };
+
+export async function rezeptBeantragen(_vorher: AntragZustand, formData: FormData): Promise<AntragZustand> {
+  const patientId = await sitzungPatientId();
+  if (!patientId) redirect("/buchen");
+  const medikament = String(formData.get("medikament") ?? "");
+  const ergebnis = await beantrageRezept(prisma, patientId, medikament, new Date());
+  if (!ergebnis.ok) {
+    const fehler = {
+      nicht_berechtigt: "Ein Online-Antrag ist für Sie gerade nicht möglich. Bitte rufen Sie in der Praxis an.",
+      medikament: "Bitte geben Sie das Medikament ein (2 bis 200 Zeichen).",
+      ohne_hausarzt: "Bei uns ist keine Hausärzt:in für Sie eingetragen. Bitte rufen Sie in der Praxis an.",
+      doppelt: "Für dieses Medikament läuft schon ein Antrag.",
+    }[ergebnis.grund];
+    return { fehler, medikament };
+  }
+  redirect("/buchen/rezepte?beantragt=1");
 }

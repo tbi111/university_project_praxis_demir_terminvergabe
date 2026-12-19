@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { CalendarX2, ChevronLeft, ChevronRight, Clock, Search, Sparkles, UserRound } from "lucide-react";
 import { aerzteFuerTerminart, freieSlots } from "@/lib/buchung";
 import { naechsteFreieTermine, suchePatienten } from "@/lib/praxis";
+import { abholbaresRezept, REZEPT_ABHOLUNG } from "@/lib/rezept";
 import { prisma } from "@/lib/prisma";
 import { istPraxisSitzung } from "@/lib/sitzung";
 import { berlinTag, berlinZeitpunkt, formatTag, formatUhrzeit, istGueltigerTag, tagPlus } from "@/lib/zeit";
@@ -44,6 +45,10 @@ async function Inhalt({ suche }: { suche: Promise<Suche> }) {
   const art = arten.find((a) => String(a.id) === s.art);
   const basis: Suche = { patient: String(patient.id), ersetzt: s.ersetzt, abw: s.abw };
   const alt = s.ersetzt ? await prisma.termin.findUnique({ where: { id: Number(s.ersetzt) }, include: { arzt: true, terminart: true } }) : null;
+  // Keine Abholung ohne freigegebenes Rezept. Beim Umbuchen zählt das Rezept des alten Termins.
+  const ohneFreigabe =
+    art?.bezeichnung === REZEPT_ABHOLUNG &&
+    !(await abholbaresRezept(prisma, patient.id, alt?.rezeptId ?? undefined, alt?.id));
 
   return (
     <>
@@ -54,7 +59,7 @@ async function Inhalt({ suche }: { suche: Promise<Suche> }) {
           automatisch abgesagt, sobald der neue Termin gebucht ist.
         </Meldung>
       )}
-      {s.fehler && <Meldung art="fehler">Diese Uhrzeit ist inzwischen vergeben. Bitte eine andere wählen.</Meldung>}
+      {s.fehler && s.fehler !== "ohne_freigabe" && <Meldung art="fehler">Diese Uhrzeit ist inzwischen vergeben. Bitte eine andere wählen.</Meldung>}
 
       <Karte className="mb-8 flex flex-wrap items-center justify-between gap-3 p-5">
         <div className="flex items-center gap-3">
@@ -86,7 +91,10 @@ async function Inhalt({ suche }: { suche: Promise<Suche> }) {
         ))}
       </div>
 
-      {art && (
+      {ohneFreigabe && (
+        <Meldung art="hinweis">Für {patient.name} liegt kein freigegebenes Rezept ohne Abholtermin vor. Eine Abholung lässt sich erst nach der Freigabe durch die Hausärzt:in buchen.</Meldung>
+      )}
+      {art && !ohneFreigabe && (
         <Zeitwahl
           patientId={patient.id}
           hausarztId={patient.hausarztId}

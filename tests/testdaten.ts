@@ -11,6 +11,7 @@ export async function testdatenAnlegen() {
   await db.abwesenheit.deleteMany();
   await db.reservierung.deleteMany();
   await db.termin.deleteMany();
+  await db.wiederholungsrezept.deleteMany();
   await db.sprechzeit.deleteMany();
   await db.arztTerminart.deleteMany();
   await db.patient.deleteMany();

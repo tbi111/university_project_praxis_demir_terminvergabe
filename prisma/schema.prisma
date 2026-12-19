@@ -1,4 +1,4 @@
-// Datenmodell der Praxis Demir & Kollegen (Stand F-008).
+// Datenmodell der Praxis Demir & Kollegen (Stand F-009).
 // Änderungen nur als Migration: npx prisma migrate dev
 
 generator client {
@@ -23,6 +23,7 @@ model Patient {
   reservierungen     Reservierung[]
   sperrpruefungen    Sperrpruefung[]
   nachrichten        Nachricht[]
+  rezepte            Wiederholungsrezept[]
 }
 
 model Arzt {
@@ -38,6 +39,7 @@ model Arzt {
   reservierungen Reservierung[]
   abwesenheiten  Abwesenheit[]
   notizen        Notiz[]
+  freigaben      Wiederholungsrezept[]
 }
 
 model Terminart {
@@ -81,6 +83,8 @@ model Termin {
   erstelltAm  DateTime  @default(now())
   abgesagtAm    DateTime?
   abgesagtUeber String? // online, telefon
+  rezeptId      Int? // nur bei der Rezept-Abholung
+  rezept        Wiederholungsrezept? @relation(fields: [rezeptId], references: [id])
   patient     Patient   @relation(fields: [patientId], references: [id])
   arzt        Arzt      @relation(fields: [arztId], references: [id])
   terminart   Terminart @relation(fields: [terminartId], references: [id])
@@ -99,6 +103,8 @@ model Reservierung {
   beginn      DateTime
   ende        DateTime
   ablaufAm    DateTime
+  rezeptId    Int?
+  rezept      Wiederholungsrezept? @relation(fields: [rezeptId], references: [id])
   patient     Patient   @relation(fields: [patientId], references: [id])
   arzt        Arzt      @relation(fields: [arztId], references: [id])
   terminart   Terminart @relation(fields: [terminartId], references: [id])
@@ -173,4 +179,23 @@ model Praxissoftware {
   id          Int      @id @default(1)
   verbunden   Boolean  @default(true)
   geaendertAm DateTime
+}
+
+// Wiederholungsrezept (Nachr. 19): ohne ärztliche Freigabe gibt es keinen Abholtermin.
+// Abgesagte oder verpasste Abholtermine bleiben hängen, deshalb kann es zu einem Rezept mehrere Termine geben.
+model Wiederholungsrezept {
+  id               Int            @id @default(autoincrement())
+  patientId        Int
+  patient          Patient        @relation(fields: [patientId], references: [id])
+  medikament       String
+  status           String         @default("beantragt") // beantragt, freigegeben, abgeholt
+  beantragtAm      DateTime       @default(now())
+  freigegebenAm    DateTime?
+  freigegebenVonId Int?
+  freigegebenVon   Arzt?          @relation(fields: [freigegebenVonId], references: [id])
+  termine          Termin[]
+  reservierungen   Reservierung[]
+
+  @@index([patientId])
+  @@index([status])
 }

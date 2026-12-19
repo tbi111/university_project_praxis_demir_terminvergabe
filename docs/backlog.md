@@ -10,7 +10,7 @@
 | F-006 | MFA erfasst ein Nichterscheinen, das System markiert beim dritten No-Show in zwölf Monaten, die MFA sperrt von Hand | 2 | fertig | BR4 · Patient, Termin, Sperrpruefung |
 | F-007 | Patient:in mit gespeicherter Einwilligung bekommt Bestätigung und Erinnerung per SMS, alle anderen einen Brief | 2 | fertig | Nachr. 10 · Patient, Termin, Nachricht |
 | F-008 | Fällt die Praxissoftware aus, sieht die Patient:in einen Hinweis statt der Buchung, und nichts wird zwischengespeichert | 2 | fertig | BR5 · Termin, Praxissoftware |
-| F-009 | Patient:in beantragt ein Wiederholungsrezept, Ärzt:in gibt es frei, danach wird die Abholung gebucht | 3 | offen | BR2 · Wiederholungsrezept, Patient, Arzt, Terminart, Termin |
+| F-009 | Patient:in beantragt ein Wiederholungsrezept, Ärzt:in gibt es frei, danach wird die Abholung gebucht | 3 | fertig | BR2 · Wiederholungsrezept, Patient, Arzt, Terminart, Termin |
 | F-010 | Patient:in füllt nach der Online-Buchung freiwillig den Fragebogen zur Terminart aus | 3 | offen | Termin, Terminart (neu: Fragebogen, Fragebogenantwort) |
 
 Phase 1 = Version 1, Phase 2 = Version 1 falls Zeit bleibt, Phase 3 = später (siehe SPEC, Prioritäten).

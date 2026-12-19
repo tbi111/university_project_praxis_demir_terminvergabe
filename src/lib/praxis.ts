@@ -2,6 +2,7 @@ import type { Db } from "./prisma";
 import { legeNachrichtAn } from "./nachrichten";
 import { AKUTSPRECHSTUNDE, belegungen, freieSlots, ladeAngebot, normalisiereNummer } from "./buchung";
 import { ueberschneidet } from "./slots";
+import { abholbaresRezept, REZEPT_ABHOLUNG } from "./rezept";
 import { berlinTag, berlinZeitpunkt, istGueltigerTag, plusMinuten, tagPlus, wochentag } from "./zeit";
 
 // ---------- Patient:innen suchen und anlegen (BR1) ----------
@@ -69,12 +70,13 @@ export async function legePatientAn(db: Db, eingabe: NeuePatientin, jetzt = new 
 
 // ---------- Telefonisch buchen und absagen ----------
 
-export type PraxisBuchung = { ok: true; terminId: number } | { ok: false; grund: "nicht_buchbar" | "belegt" };
+export type PraxisBuchung = { ok: true; terminId: number } | { ok: false; grund: "nicht_buchbar" | "ohne_freigabe" | "belegt" };
 
 /**
  * Die MFA bucht sofort, ohne Reservierung. Sie kann alle Terminarten vergeben,
  * die Akutsprechstunde aber nur in Akutblöcken (BR2). Laufende Online-Reservierungen
- * sind auch für die MFA belegt.
+ * sind auch für die MFA belegt. Eine Rezept-Abholung geht auch hier nur mit
+ * freigegebenem Rezept (F-009).
  */
 export async function buchePraxis(
   db: Db,
@@ -93,8 +95,16 @@ export async function buchePraxis(
   return db.$transaction(async (tx) => {
     const konflikte = await belegungen(tx as unknown as Db, arztId, plusMinuten(beginn, -1), ende, jetzt);
     if (konflikte.some((b) => ueberschneidet({ beginn, ende }, b))) return { ok: false as const, grund: "belegt" as const };
+    let rezeptId: number | null = null;
+    if (angebot.terminart.bezeichnung === REZEPT_ABHOLUNG) {
+      // Beim Umbuchen zieht das Rezept des alten Termins mit
+      const alt = ersetztTerminId ? await tx.termin.findFirst({ where: { id: ersetztTerminId, patientId, status: "gebucht" } }) : null;
+      const rezept = await abholbaresRezept(tx as unknown as Db, patientId, alt?.rezeptId ?? undefined, alt?.id);
+      if (!rezept) return { ok: false as const, grund: "ohne_freigabe" as const };
+      rezeptId = rezept.id;
+    }
     const termin = await tx.termin.create({
-      data: { patientId, arztId, terminartId, beginn, status: "gebucht", quelle: "telefon", erstelltAm: jetzt },
+      data: { patientId, arztId, terminartId, beginn, rezeptId, status: "gebucht", quelle: "telefon", erstelltAm: jetzt },
     });
     // Umbuchen (F-004): der alte Termin wird erst abgesagt, wenn der neue sicher gebucht ist
     if (ersetztTerminId) {

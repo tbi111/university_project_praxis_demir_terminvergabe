@@ -52,6 +52,8 @@ export async function nimmNoShowZurueck(db: Db, terminId: number): Promise<boole
   return db.$transaction(async (tx) => {
     const termin = await tx.termin.findUnique({ where: { id: terminId } });
     if (!termin || termin.status !== "no_show") return false;
+    // Wurde für das Rezept schon neu gebucht, gäbe es sonst zwei Abholtermine (F-009)
+    if (termin.rezeptId !== null && (await tx.termin.count({ where: { rezeptId: termin.rezeptId, status: { in: ["gebucht", "wahrgenommen"] } } })) > 0) return false;
     await tx.termin.update({ where: { id: terminId }, data: { status: "gebucht" } });
 
     const letzter = await tx.termin.findFirst({ where: { patientId: termin.patientId, status: "no_show" }, orderBy: { beginn: "desc" } });
@@ -63,8 +65,14 @@ export async function nimmNoShowZurueck(db: Db, terminId: number): Promise<boole
 
 /** Die MFA setzt den Termin auf "wahrgenommen" oder nimmt das wieder zurück. */
 export async function markiereWahrgenommen(db: Db, terminId: number, jetzt: Date): Promise<boolean> {
-  const { count } = await db.termin.updateMany({ where: { id: terminId, status: "gebucht", beginn: { lte: jetzt } }, data: { status: "wahrgenommen" } });
-  return count === 1;
+  return db.$transaction(async (tx) => {
+    const { count } = await tx.termin.updateMany({ where: { id: terminId, status: "gebucht", beginn: { lte: jetzt } }, data: { status: "wahrgenommen" } });
+    if (count !== 1) return false;
+    // Wer zur Rezept-Abholung da war, hat das Rezept abgeholt (F-009)
+    const { rezeptId } = await tx.termin.findUniqueOrThrow({ where: { id: terminId } });
+    if (rezeptId !== null) await tx.wiederholungsrezept.updateMany({ where: { id: rezeptId, status: "freigegeben" }, data: { status: "abgeholt" } });
+    return true;
+  });
 }
 
 /** Entscheidung der MFA zu einem offenen Fall: sperren oder verwerfen. */

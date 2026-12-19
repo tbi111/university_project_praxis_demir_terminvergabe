@@ -29,11 +29,13 @@ async function Inhalt({ suche }: { suche: Promise<{ r?: string }> }) {
   // Die Terminseite zeigt dann den Hinweis zum Ausfall (BR5)
   if (!(await pvsVerbunden(prisma))) redirect("/buchen/termin");
   const reservierung = r
-    ? await prisma.reservierung.findUnique({ where: { id: r }, include: { arzt: true, terminart: true } })
+    ? await prisma.reservierung.findUnique({ where: { id: r }, include: { arzt: true, terminart: true, rezept: true } })
     : null;
   if (!reservierung || reservierung.patientId !== patientId) redirect("/buchen/termin?fehler=nicht_gefunden");
 
-  const zurueck = `/buchen/termin?art=${reservierung.terminartId}&arzt=${reservierung.arztId}`;
+  const zurueck = reservierung.rezeptId
+    ? `/buchen/rezepte/${reservierung.rezeptId}`
+    : `/buchen/termin?art=${reservierung.terminartId}&arzt=${reservierung.arztId}`;
   return (
     <>
       <Seitentitel titel="Termin bestätigen" unterzeile="Bitte prüfen Sie die Angaben und buchen Sie den Termin verbindlich." />
@@ -43,6 +45,12 @@ async function Inhalt({ suche }: { suche: Promise<{ r?: string }> }) {
           <dd className="font-medium">
             {reservierung.terminart.bezeichnung} (<span className="tabular-nums">{reservierung.terminart.dauerMinuten}</span> Min.)
           </dd>
+          {reservierung.rezept && (
+            <>
+              <dt className="text-gedaempft">Rezept</dt>
+              <dd className="font-medium">{reservierung.rezept.medikament}</dd>
+            </>
+          )}
           <dt className="text-gedaempft">Ärzt:in</dt>
           <dd className="font-medium">
             {reservierung.arzt.titel} {reservierung.arzt.name}
@@ -58,6 +66,7 @@ async function Inhalt({ suche }: { suche: Promise<{ r?: string }> }) {
         <div className="mt-6 flex flex-wrap gap-3">
           <form action={buchenAktion}>
             <input type="hidden" name="reservierung" value={reservierung.id} />
+            {reservierung.rezeptId && <input type="hidden" name="rezept" value={reservierung.rezeptId} />}
             <button className={knopfHaupt}>
               <CalendarCheck aria-hidden className="size-4" />
               Verbindlich buchen

@@ -19,6 +19,7 @@ async function main() {
   await db.abwesenheit.deleteMany();
   await db.reservierung.deleteMany();
   await db.termin.deleteMany();
+  await db.wiederholungsrezept.deleteMany();
   await db.sprechzeit.deleteMany();
   await db.arztTerminart.deleteMany();
   await db.patient.deleteMany();
@@ -178,6 +179,23 @@ async function main() {
   // Ein Teil der Briefe ist schon raus, der Rest bleibt für die Liste der MFA offen
   const briefe = await db.nachricht.findMany({ where: { kanal: "brief" }, orderBy: { id: "asc" } });
   for (const [i, b] of briefe.entries()) if (i % 2 === 0) await db.nachricht.update({ where: { id: b.id }, data: { status: "versendet", versendetAm: plusMinuten(b.erstelltAm, 60 * 5) } });
+
+  // Wiederholungsrezepte (F-009): Anna Beispiel hat je eines in jedem Status, Emine Demo wartet auf Dr. Demir
+  const vorTagen = (n: number) => plusMinuten(jetzt, -60 * 24 * n);
+  const abgeholt = await db.wiederholungsrezept.create({
+    data: { patientId: 1001, medikament: "Beispielpräparat C 10 mg", status: "abgeholt", beantragtAm: vorTagen(40), freigegebenAm: vorTagen(39), freigegebenVonId: demir.id },
+  });
+  await db.termin.create({
+    data: {
+      patientId: 1001, arztId: demir.id, terminartId: terminart["Rezept-Abholung"], beginn: berlinZeitpunkt(tagPlus(heuteTag, -35), "08:45"),
+      status: "wahrgenommen", quelle: "online", erstelltAm: vorTagen(38), rezeptId: abgeholt.id,
+    },
+  });
+  await db.wiederholungsrezept.create({
+    data: { patientId: 1001, medikament: "Beispielpräparat A 50 mg", status: "freigegeben", beantragtAm: vorTagen(3), freigegebenAm: vorTagen(2), freigegebenVonId: demir.id },
+  });
+  await db.wiederholungsrezept.create({ data: { patientId: 1001, medikament: "Beispielpräparat B 5 mg", beantragtAm: vorTagen(1) } });
+  await db.wiederholungsrezept.create({ data: { patientId: 1008, medikament: "Beispielpräparat D 100 mg", beantragtAm: vorTagen(1) } });
 
   console.log(`Testdaten angelegt: ${arten.length} Terminarten, 3 Ärzt:innen, ${bloecke.length} Sprechzeiten, ${patienten.length} Patient:innen, ${await db.termin.count()} Termine, ${await db.abwesenheit.count()} Abwesenheit, ${await db.notiz.count()} Notizen, ${await db.nachricht.count()} Nachrichten`);
 }

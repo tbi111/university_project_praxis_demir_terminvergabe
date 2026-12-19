@@ -1,6 +1,7 @@
 import type { Db } from "./prisma";
 import { legeNachrichtAn } from "./nachrichten";
 import { pvsVerbunden } from "./pvs";
+import { abholbaresRezept, REZEPT_ABHOLUNG } from "./rezept";
 import { berechneFreieSlots, ueberschneidet, type Belegung, type Tagesslots } from "./slots";
 import { berlinTag, istGueltigerTag, plusMinuten, tagPlus } from "./zeit";
 
@@ -8,7 +9,8 @@ export const RESERVIERUNG_MINUTEN = 2;
 /** Diese Terminart gehört in die Akutblöcke und wird nur telefonisch vergeben (BR2). */
 export const AKUTSPRECHSTUNDE = "Akutsprechstunde";
 
-export type Modus = "online" | "praxis";
+/** "abholung" ist der Online-Weg für ein freigegebenes Rezept (F-009), "online" die normale Buchung (BR2). */
+export type Modus = "online" | "praxis" | "abholung";
 export const BUCHBAR_TAGE_IM_VORAUS = 56;
 
 // ---------- BR1: Identifikation ----------
@@ -67,6 +69,7 @@ export async function aerzteFuerTerminart(db: Db, terminartId: number, hausarztI
 export async function ladeAngebot(db: Db, arztId: number, terminartId: number, modus: Modus = "online") {
   const terminart = await db.terminart.findUnique({ where: { id: terminartId } });
   if (!terminart || (modus === "online" && !terminart.onlineBuchbar)) return null;
+  if (modus === "abholung" && terminart.bezeichnung !== REZEPT_ABHOLUNG) return null;
   const angebot = await db.arztTerminart.findUnique({ where: { arztId_terminartId: { arztId, terminartId } } });
   const arzt = await db.arzt.findUnique({ where: { id: arztId } });
   if (!angebot || !arzt?.aktiv) return null;
@@ -127,20 +130,26 @@ export async function freieSlots(
 
 // ---------- Reservieren und Buchen ----------
 
-export type Reservierungsergebnis = { ok: true; reservierungId: string } | { ok: false; grund: "nicht_buchbar" | "belegt" | "ausfall" };
+export type Reservierungsergebnis = { ok: true; reservierungId: string } | { ok: false; grund: "nicht_buchbar" | "ohne_freigabe" | "belegt" | "ausfall" };
 
 export async function reserviere(
   db: Db,
-  params: { patientId: number; arztId: number; terminartId: number; beginn: Date; jetzt: Date },
+  params: { patientId: number; arztId: number; terminartId: number; beginn: Date; jetzt: Date; rezeptId?: number },
 ): Promise<Reservierungsergebnis> {
-  const { patientId, arztId, terminartId, beginn, jetzt } = params;
+  const { patientId, arztId, terminartId, beginn, jetzt, rezeptId } = params;
+  const modus: Modus = rezeptId === undefined ? "online" : "abholung";
   if (!(await pvsVerbunden(db))) return { ok: false, grund: "ausfall" };
   const patient = await ladeOnlinePatient(db, patientId);
-  const angebot = await ladeAngebot(db, arztId, terminartId);
+  const angebot = await ladeAngebot(db, arztId, terminartId, modus);
   if (!patient || !angebot) return { ok: false, grund: "nicht_buchbar" };
+  if (rezeptId !== undefined) {
+    // Abgeholt wird bei der Hausärzt:in, und nur mit Freigabe
+    if (arztId !== patient.hausarztId) return { ok: false, grund: "nicht_buchbar" };
+    if (!(await abholbaresRezept(db, patientId, rezeptId))) return { ok: false, grund: "ohne_freigabe" };
+  }
 
   const tag = berlinTag(beginn);
-  const frei = await freieSlots(db, { arztId, terminartId, abTag: tag, tage: 1, jetzt, patientId });
+  const frei = await freieSlots(db, { arztId, terminartId, abTag: tag, tage: 1, jetzt, patientId, modus });
   const passtInRaster = frei?.[0]?.tag === tag && frei[0].slots.some((s) => s.getTime() === beginn.getTime());
   if (!passtInRaster) return { ok: false, grund: "belegt" };
 
@@ -152,13 +161,13 @@ export async function reserviere(
     const konflikte = await belegungen(tx as unknown as Db, arztId, plusMinuten(beginn, -1), ende, jetzt);
     if (konflikte.some((b) => ueberschneidet({ beginn, ende }, b))) return { ok: false as const, grund: "belegt" as const };
     const r = await tx.reservierung.create({
-      data: { patientId, arztId, terminartId, beginn, ende, ablaufAm: plusMinuten(jetzt, RESERVIERUNG_MINUTEN) },
+      data: { patientId, arztId, terminartId, beginn, ende, rezeptId, ablaufAm: plusMinuten(jetzt, RESERVIERUNG_MINUTEN) },
     });
     return { ok: true as const, reservierungId: r.id };
   });
 }
 
-export type Buchungsergebnis = { ok: true; terminId: number } | { ok: false; grund: "nicht_gefunden" | "abgelaufen" | "belegt" | "ausfall" };
+export type Buchungsergebnis = { ok: true; terminId: number } | { ok: false; grund: "nicht_gefunden" | "abgelaufen" | "ohne_freigabe" | "belegt" | "ausfall" };
 
 export async function bucheReservierung(db: Db, params: { reservierungId: string; patientId: number; jetzt: Date }): Promise<Buchungsergebnis> {
   const { reservierungId, patientId, jetzt } = params;
@@ -169,6 +178,10 @@ export async function bucheReservierung(db: Db, params: { reservierungId: string
     if (r.ablaufAm <= jetzt) {
       await tx.reservierung.delete({ where: { id: r.id } });
       return { ok: false as const, grund: "abgelaufen" as const };
+    }
+    // Noch einmal prüfen: keine Abholung ohne Freigabe und nie zwei Abholungen für ein Rezept
+    if (r.rezeptId !== null && !(await abholbaresRezept(tx as unknown as Db, patientId, r.rezeptId))) {
+      return { ok: false as const, grund: "ohne_freigabe" as const };
     }
     const termine = await tx.termin.findMany({
       where: { arztId: r.arztId, status: { not: "abgesagt" }, beginn: { gte: plusMinuten(r.beginn, -120), lt: r.ende } },
@@ -182,7 +195,7 @@ export async function bucheReservierung(db: Db, params: { reservierungId: string
     if (belegt) return { ok: false as const, grund: "belegt" as const };
 
     const termin = await tx.termin.create({
-      data: { patientId, arztId: r.arztId, terminartId: r.terminartId, beginn: r.beginn, status: "gebucht", quelle: "online" },
+      data: { patientId, arztId: r.arztId, terminartId: r.terminartId, beginn: r.beginn, rezeptId: r.rezeptId, status: "gebucht", quelle: "online" },
     });
     await tx.reservierung.delete({ where: { id: r.id } });
     await legeNachrichtAn(tx as unknown as Db, termin.id, "bestaetigung", jetzt);

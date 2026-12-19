@@ -38,7 +38,7 @@ const notizAuswahl = { include: { verfasser: true }, orderBy: { erstelltAm: "asc
 export async function sichtAufTermin(db: Db, rolle: Rolle, terminId: number) {
   const termin = await db.termin.findUnique({
     where: { id: terminId },
-    include: { patient: { include: { hausarzt: true } }, arzt: true, terminart: true, notizen: notizAuswahl },
+    include: { patient: { include: { hausarzt: true } }, arzt: true, terminart: true, notizen: notizAuswahl, rezept: true },
   });
   if (!termin) return null;
   const modus = sichtmodus(rolle, termin);
@@ -65,6 +65,8 @@ export async function sichtAufTermin(db: Db, rolle: Rolle, terminId: number) {
     hausarzt: modus === "vertretung" ? null : termin.patient.hausarzt,
     smsEinwilligung: modus === "mfa" ? termin.patient.smsEinwilligung : undefined,
     notizen,
+    // Die Vertretung sieht nur den Termingrund, nicht das Medikament
+    rezept: modus === "vertretung" || !termin.rezept ? null : { medikament: termin.rezept.medikament, status: termin.rezept.status },
     verlauf,
   };
 }
@@ -105,4 +107,29 @@ export async function tagesliste(db: Db, arztId: number, tag: string) {
 export async function pruefeArztZugang(db: Db, arztId: number, passwort: string): Promise<boolean> {
   const arzt = await db.arzt.findUnique({ where: { id: arztId } });
   return Boolean(arzt?.aktiv) && pruefePasswort(passwort, arzt?.passwortHash);
+}
+
+// ---------- F-009: Wiederholungsrezepte ----------
+
+/** Offene Anträge: eine Ärzt:in sieht nur die der eigenen Patient:innen. */
+export function offeneRezepte(db: Db, arztId: number) {
+  return db.wiederholungsrezept.findMany({
+    where: { status: "beantragt", patient: { hausarztId: arztId } },
+    include: { patient: true },
+    orderBy: [{ beantragtAm: "asc" }, { id: "asc" }],
+  });
+}
+
+export function anzahlOffeneRezepte(db: Db, arztId: number) {
+  return db.wiederholungsrezept.count({ where: { status: "beantragt", patient: { hausarztId: arztId } } });
+}
+
+/** Freigeben darf nur die Hausärzt:in. MFAs und Vertretungen können es nicht. */
+export async function gibRezeptFrei(db: Db, rolle: Rolle, rezeptId: number, jetzt: Date): Promise<boolean> {
+  if (rolle.art !== "arzt") return false;
+  const { count } = await db.wiederholungsrezept.updateMany({
+    where: { id: rezeptId, status: "beantragt", patient: { hausarztId: rolle.arztId } },
+    data: { status: "freigegeben", freigegebenAm: jetzt, freigegebenVonId: rolle.arztId },
+  });
+  return count === 1;
 }

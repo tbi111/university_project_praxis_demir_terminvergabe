@@ -135,8 +135,8 @@ export async function terminNichtErschienen(formData: FormData) {
 export async function noShowZuruecknehmen(formData: FormData) {
   await nurPraxis();
   const terminId = Number(formData.get("termin"));
-  await nimmNoShowZurueck(prisma, terminId);
-  redirect(`/praxis/termin/${terminId}?zurueck=1`);
+  const ok = await nimmNoShowZurueck(prisma, terminId);
+  redirect(`/praxis/termin/${terminId}?${ok ? "zurueck=1" : "fehler=zuruecknehmen"}`);
 }
 
 export async function sperreEntscheiden(formData: FormData) {
