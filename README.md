@@ -6,7 +6,7 @@ Die Gemeinschaftspraxis von Dr. Demir vergibt ihre Termine bisher fast nur telef
 
 ## Stand
 
-Die Anforderungsanalyse ist abgeschlossen, und die ersten vier Features sind fertig. Mit F-001 können sich Patient:innen anmelden und online Vorsorge, Beratung oder Impfung buchen. Akutslots sind dabei nie sichtbar, und eine gewählte Uhrzeit ist zwei Minuten reserviert. Mit F-002 hat das Praxisteam einen Tageskalender für alle drei Ärzt:innen. Dort legt die MFA Neupatient:innen an, bucht telefonisch und sagt Termine ab. Der Kalender zeigt außerdem jeden Tag, wie viele Termine online und wie viele telefonisch gebucht wurden. Daran misst die Praxis, ob die App die Anrufe wirklich reduziert. Mit F-003 sehen Patient:innen ihre eigenen Termine und können sie bis 24 Stunden vorher selbst absagen. Danach ist die Zeit sofort wieder frei. Mit F-004 trägt die MFA Urlaub, Fortbildung oder Krankheit ein. In diesem Zeitraum sind keine Termine mehr buchbar, und die schon gebuchten Termine erscheinen als Liste, die die MFA Schritt für Schritt umbucht oder absagt. Als Nächstes folgt F-005, die Tagesliste für die Ärzt:innen.
+Die Anforderungsanalyse ist abgeschlossen, und alle fünf Features aus Phase 1 sind fertig. Mit F-001 können sich Patient:innen anmelden und online Vorsorge, Beratung oder Impfung buchen. Akutslots sind dabei nie sichtbar, und eine gewählte Uhrzeit ist zwei Minuten reserviert. Mit F-002 hat das Praxisteam einen Tageskalender für alle drei Ärzt:innen. Dort legt die MFA Neupatient:innen an, bucht telefonisch und sagt Termine ab. Der Kalender zeigt außerdem jeden Tag, wie viele Termine online und wie viele telefonisch gebucht wurden. Daran misst die Praxis, ob die App die Anrufe wirklich reduziert. Mit F-003 sehen Patient:innen ihre eigenen Termine und können sie bis 24 Stunden vorher selbst absagen. Danach ist die Zeit sofort wieder frei. Mit F-004 trägt die MFA Urlaub, Fortbildung oder Krankheit ein. In diesem Zeitraum sind keine Termine mehr buchbar, und die schon gebuchten Termine erscheinen als Liste, die die MFA Schritt für Schritt umbucht oder absagt. Mit F-005 haben die Ärzt:innen einen eigenen Bereich mit Tagesliste und Notizen. Dabei gelten die Rechte aus der SPEC: MFAs sehen keine Arztnotizen, und wer eine Kolleg:in vertritt, sieht nur Termingrund, MFA-Notiz und Basisakte für diesen einen Termin. Als Nächstes folgen die Features aus Phase 2, zuerst die No-Show-Zählung (F-006).
 
 ## Lokal starten
 
@@ -28,6 +28,8 @@ Für den Praxisbereich unter http://localhost:3000/praxis braucht es ein Passwor
 ```
 echo 'PRAXIS_PASSWORT="ein-eigenes-passwort"' >> .env
 ```
+
+Den Bereich für Ärzt:innen gibt es unter http://localhost:3000/arzt. Die Testdaten legen dafür erfundene Passwörter an: `demir-2026`, `schaefer-2026` und `yilmaz-2026`.
 
 Die Tests starten mit `npm test`. Sie legen dafür eine eigene Testdatenbank an.
 

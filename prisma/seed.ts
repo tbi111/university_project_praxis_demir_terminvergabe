@@ -3,6 +3,7 @@
 import "dotenv/config";
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { hashPasswort } from "../src/lib/passwort";
 import { berlinTag, berlinZeitpunkt, plusMinuten, tagPlus, wochentag } from "../src/lib/zeit";
 
 const db = new PrismaClient({
@@ -10,6 +11,7 @@ const db = new PrismaClient({
 });
 
 async function main() {
+  await db.notiz.deleteMany();
   await db.abwesenheit.deleteMany();
   await db.reservierung.deleteMany();
   await db.termin.deleteMany();
@@ -32,9 +34,10 @@ async function main() {
   const terminart: Record<string, number> = {};
   for (const a of arten) terminart[a.bezeichnung] = (await db.terminart.create({ data: a })).id;
 
-  const demir = await db.arzt.create({ data: { name: "Demir", titel: "Dr." } });
-  const schaefer = await db.arzt.create({ data: { name: "Schäfer", titel: "Dr." } });
-  const yilmaz = await db.arzt.create({ data: { name: "Yilmaz", titel: "Dr." } });
+  // Demo-Passwörter für den Bereich der Ärzt:innen, gespeichert nur als Hash (siehe README)
+  const demir = await db.arzt.create({ data: { name: "Demir", titel: "Dr.", passwortHash: hashPasswort("demir-2026") } });
+  const schaefer = await db.arzt.create({ data: { name: "Schäfer", titel: "Dr.", passwortHash: hashPasswort("schaefer-2026") } });
+  const yilmaz = await db.arzt.create({ data: { name: "Yilmaz", titel: "Dr.", passwortHash: hashPasswort("yilmaz-2026") } });
 
   // Impfungen macht nur Dr. Demir (Nachr. 3)
   for (const [bezeichnung, id] of Object.entries(terminart)) {
@@ -133,7 +136,18 @@ async function main() {
     }
   }
 
-  console.log(`Testdaten angelegt: ${arten.length} Terminarten, 3 Ärzt:innen, ${bloecke.length} Sprechzeiten, ${patienten.length} Patient:innen, ${await db.termin.count()} Termine, ${await db.abwesenheit.count()} Abwesenheit`);
+  // Notizen: MFA-Notizen zum Termingrund und eine interne Notiz der Hausärzt:in (alles erfunden)
+  const gruende = ["Husten seit einer Woche", "Möchte Impfstatus prüfen lassen", "Rückfrage zu Laborwerten", "Wiederkehrende Kopfschmerzen", "Check-up, letzter vor zwei Jahren"];
+  const alle = await db.termin.findMany({ where: { status: "gebucht" }, orderBy: { beginn: "asc" } });
+  for (const [i, t] of alle.entries()) {
+    if (i % 2 === 0) await db.notiz.create({ data: { terminId: t.id, typ: "mfa", text: gruende[i % gruende.length] } });
+  }
+  const frueher = await db.termin.create({
+    data: { patientId: 1001, arztId: demir.id, terminartId: terminart["Vorsorge"], beginn: berlinZeitpunkt(tagPlus(berlinTag(jetzt), -21), "08:00"), status: "wahrgenommen", quelle: "telefon", erstelltAm: plusMinuten(jetzt, -60 * 24 * 30) },
+  });
+  await db.notiz.create({ data: { terminId: frueher.id, typ: "arzt_intern", text: "Blutdruck leicht erhöht, in drei Wochen kontrollieren", verfasserId: demir.id } });
+
+  console.log(`Testdaten angelegt: ${arten.length} Terminarten, 3 Ärzt:innen, ${bloecke.length} Sprechzeiten, ${patienten.length} Patient:innen, ${await db.termin.count()} Termine, ${await db.abwesenheit.count()} Abwesenheit, ${await db.notiz.count()} Notizen`);
 }
 
 main().finally(() => db.$disconnect());

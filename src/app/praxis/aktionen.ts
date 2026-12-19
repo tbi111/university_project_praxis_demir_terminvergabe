@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { legeAbwesenheitAn, loescheAbwesenheit } from "@/lib/abwesenheit";
 import { buchePraxis, legePatientAn, sageTerminAb } from "@/lib/praxis";
+import { legeNotizAn } from "@/lib/rechte";
 import { prisma } from "@/lib/prisma";
 import { beendePraxisSitzung, istPraxisSitzung, praxisPasswortGesetzt, praxisPasswortStimmt, startePraxisSitzung } from "@/lib/sitzung";
 import { berlinTag } from "@/lib/zeit";
@@ -102,4 +103,11 @@ export async function abwesenheitLoeschen(formData: FormData) {
   await nurPraxis();
   await loescheAbwesenheit(prisma, Number(formData.get("abwesenheit")));
   redirect("/praxis/abwesenheiten?geloescht=1");
+}
+
+export async function mfaNotiz(formData: FormData) {
+  await nurPraxis();
+  const terminId = Number(formData.get("termin"));
+  await legeNotizAn(prisma, { art: "mfa" }, terminId, String(formData.get("text") ?? ""));
+  redirect(`/praxis/termin/${terminId}`);
 }

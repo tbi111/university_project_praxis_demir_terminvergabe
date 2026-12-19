@@ -89,3 +89,37 @@ export async function istPraxisSitzung(): Promise<boolean> {
   if (erwartet.length !== erhalten.length || !timingSafeEqual(erwartet, erhalten)) return false;
   return Number(ablauf) >= Date.now() / 1000;
 }
+
+// ---------- Eigener Zugang je Ärzt:in (F-005) ----------
+const ARZT_NAME = "arzt_sitzung";
+const ARZT_DAUER_SEKUNDEN = 10 * 60 * 60;
+
+export async function starteArztSitzung(arztId: number) {
+  const ablauf = Math.floor(Date.now() / 1000) + ARZT_DAUER_SEKUNDEN;
+  const inhalt = `arzt-${arztId}.${ablauf}`;
+  (await cookies()).set(ARZT_NAME, `${inhalt}.${signatur(inhalt)}`, {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/arzt",
+    maxAge: ARZT_DAUER_SEKUNDEN,
+    secure: process.env.NODE_ENV === "production",
+  });
+}
+
+export async function beendeArztSitzung() {
+  (await cookies()).delete({ name: ARZT_NAME, path: "/arzt" });
+}
+
+export async function sitzungArztId(): Promise<number | null> {
+  await connection();
+  const wert = (await cookies()).get(ARZT_NAME)?.value;
+  if (!wert) return null;
+  const [rolle, ablauf, sig] = wert.split(".");
+  if (!rolle?.startsWith("arzt-") || !ablauf || !sig) return null;
+  const erwartet = Buffer.from(signatur(`${rolle}.${ablauf}`));
+  const erhalten = Buffer.from(sig);
+  if (erwartet.length !== erhalten.length || !timingSafeEqual(erwartet, erhalten)) return null;
+  if (Number(ablauf) < Date.now() / 1000) return null;
+  const id = Number(rolle.slice(5));
+  return Number.isInteger(id) ? id : null;
+}

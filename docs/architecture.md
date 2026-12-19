@@ -1,6 +1,6 @@
 # architecture.md
 
-Stand: 27.11.2026, nach F-004.
+Stand: 27.11.2026, nach F-005 (Phase 1 abgeschlossen).
 
 ## Stack
 
@@ -18,14 +18,17 @@ Die App ist in drei Schichten aufgeteilt. Die Seiten unter `src/app/` zeigen nur
 
 - `src/app/buchen/`: der Bereich für Patient:innen. Er enthält den Buchungsablauf in vier Schritten (Anmelden, Terminart und Ärzt:in, Uhrzeit, Bestätigen) und unter `meine-termine` die eigenen Termine mit Online-Absage. Die Formulare rufen Server Actions in `aktionen.ts` auf.
 - `src/app/praxis/`: der Bereich für die MFAs mit Tageskalender, Kennzahlen, Patient:innen anlegen, telefonisch buchen und absagen sowie unter `abwesenheiten` Urlaub, Fortbildung und Krankheit mit der Liste betroffener Termine. Ohne Praxis-Anmeldung ist er nicht erreichbar.
+- `src/app/arzt/`: der Bereich für die Ärzt:innen mit eigener Anmeldung, Tagesliste und Termin-Ansicht mit Notizen. Was dort angezeigt wird, hängt davon ab, ob die Ärzt:in die Hausärzt:in ist oder vertritt.
 - `src/lib/buchung.ts`: Anmeldung (BR1), Online-Angebot (BR2), freie Zeiten, Reservierung, Buchung und die Online-Absage mit 24-Stunden-Frist (BR3).
 - `src/lib/praxis.ts`: Suche und Anlage von Patient:innen, telefonische Buchung, Absage, Vorschläge für die nächsten freien Termine und die Tageskennzahlen.
+- `src/lib/rechte.ts`: die zentrale Stelle für die Rechte. Hier wird entschieden, was MFA, Hausärzt:in und Vertretung zu einem Termin sehen und welche Notizen sie schreiben dürfen.
+- `src/lib/passwort.ts`: speichert und prüft die Passwörter der Ärzt:innen als scrypt-Hash.
 - `src/lib/abwesenheit.ts`: Abwesenheiten anlegen, prüfen und löschen sowie die betroffenen Termine finden.
 - `src/lib/slots.ts`: berechnet freie Zeiten aus den Sprechzeiten. Die Akutsprechstunde bekommt nur Akutblöcke, alle anderen Terminarten nur normale Sprechzeiten. Belegte Zeiten fallen weg.
 - `src/lib/zeit.ts`: rechnet alle Zeiten in Europe/Berlin, auch über die Zeitumstellung.
-- `src/lib/sitzung.ts`: zwei getrennte Anmeldungen über signierte Cookies. Patient:innen bleiben 30 Minuten angemeldet, das Praxisteam einen Arbeitstag lang.
+- `src/lib/sitzung.ts`: drei getrennte Anmeldungen über signierte Cookies für Patient:innen, Praxisteam und Ärzt:innen. Patient:innen bleiben 30 Minuten angemeldet, die anderen einen Arbeitstag lang. Ein Cookie gilt jeweils nur für seinen Bereich.
 - `prisma/schema.prisma`: Datenmodell. `prisma/seed.ts` legt erfundene Testdaten an.
-- `tests/`: Tests für BR1, BR2, BR3, den Schutz vor Doppelbuchungen, den Praxisbereich und die Abwesenheiten.
+- `tests/`: Tests für BR1, BR2, BR3, den Schutz vor Doppelbuchungen, den Praxisbereich, die Abwesenheiten und die Rechte bei Notizen und Vertretung.
 
 ## Doppelbuchungen
 

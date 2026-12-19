@@ -32,6 +32,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           Gemeinschaftspraxis Dr. Demir, Dr. Schäfer, Dr. Yilmaz · Akute Beschwerden bitte telefonisch melden ·{" "}
           <Link href="/praxis" className="underline underline-offset-4 hover:text-petrol">
             Für das Praxisteam
+          </Link>{" "}
+          ·{" "}
+          <Link href="/arzt" className="underline underline-offset-4 hover:text-petrol">
+            Für Ärzt:innen
           </Link>
         </footer>
       </body>

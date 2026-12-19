@@ -3,11 +3,13 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { CalendarX2 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { sichtAufTermin } from "@/lib/rechte";
+import { Notizliste, NotizFormular } from "@/components/notizen";
 import { istPraxisSitzung } from "@/lib/sitzung";
 import { berlinTag, formatTag, formatUhrzeit } from "@/lib/zeit";
 import { Karte, Laden, Seitentitel, knopfNeben } from "@/components/ui";
 import { PraxisKopf } from "../../kopf";
-import { terminAbsagen } from "../../aktionen";
+import { mfaNotiz, terminAbsagen } from "../../aktionen";
 
 const STATUS: Record<string, string> = { gebucht: "gebucht", abgesagt: "abgesagt", wahrgenommen: "wahrgenommen", no_show: "nicht erschienen" };
 
@@ -29,11 +31,13 @@ async function Inhalt({ params }: { params: Promise<{ id: string }> }) {
     ? await prisma.termin.findUnique({ where: { id: Number(id) }, include: { patient: true, arzt: true, terminart: true } })
     : null;
   if (!termin) notFound();
+  const sicht = await sichtAufTermin(prisma, { art: "mfa" }, termin.id);
 
   return (
     <>
       <Seitentitel titel={`${termin.terminart.bezeichnung} · ${termin.patient.name}`} />
-      <Karte className="max-w-lg">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+      <Karte>
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm">
           <dt className="text-gedaempft">Datum</dt>
           <dd className="font-medium">{formatTag(termin.beginn)}</dd>
@@ -72,6 +76,12 @@ async function Inhalt({ params }: { params: Promise<{ id: string }> }) {
           </Link>
         </div>
       </Karte>
+      <Karte>
+        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-gedaempft">MFA-Notizen</h2>
+        <Notizliste notizen={sicht?.notizen ?? []} leer="Noch keine MFA-Notiz, z. B. zum Grund aus dem Telefonat." />
+        <NotizFormular aktion={mfaNotiz} terminId={termin.id} label="Neue MFA-Notiz" hinweis="Sehen alle Ärzt:innen, die diesen Termin behandeln. Arztnotizen sind hier nicht sichtbar." />
+      </Karte>
+      </div>
     </>
   );
 }

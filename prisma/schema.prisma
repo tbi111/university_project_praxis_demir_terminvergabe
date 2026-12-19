@@ -1,4 +1,4 @@
-// Datenmodell der Praxis Demir & Kollegen (Stand F-004).
+// Datenmodell der Praxis Demir & Kollegen (Stand F-005).
 // Änderungen nur als Migration: npx prisma migrate dev
 
 generator client {
@@ -28,12 +28,14 @@ model Arzt {
   name           String
   titel          String
   aktiv          Boolean         @default(true)
+  passwortHash   String? // scrypt, nur für den eigenen Zugang (F-005)
   patienten      Patient[]       @relation("Hausarzt")
   terminarten    ArztTerminart[]
   sprechzeiten   Sprechzeit[]
   termine        Termin[]
   reservierungen Reservierung[]
   abwesenheiten  Abwesenheit[]
+  notizen        Notiz[]
 }
 
 model Terminart {
@@ -80,6 +82,7 @@ model Termin {
   patient     Patient   @relation(fields: [patientId], references: [id])
   arzt        Arzt      @relation(fields: [arztId], references: [id])
   terminart   Terminart @relation(fields: [terminartId], references: [id])
+  notizen     Notiz[]
 
   @@index([arztId, beginn])
 }
@@ -110,4 +113,18 @@ model Abwesenheit {
   grund  String
 
   @@index([von, bis])
+}
+
+// Notizen zu einem Termin (Nachr. 5, 13). MFAs sehen nur Notizen vom Typ "mfa".
+model Notiz {
+  id          Int      @id @default(autoincrement())
+  terminId    Int
+  termin      Termin   @relation(fields: [terminId], references: [id])
+  typ         String // mfa, arzt_intern, vertretung
+  text        String
+  erstelltAm  DateTime @default(now())
+  verfasserId Int?
+  verfasser   Arzt?    @relation(fields: [verfasserId], references: [id])
+
+  @@index([terminId])
 }
