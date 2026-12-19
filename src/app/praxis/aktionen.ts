@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { legeAbwesenheitAn, loescheAbwesenheit } from "@/lib/abwesenheit";
 import { buchePraxis, legePatientAn, sageTerminAb } from "@/lib/praxis";
+import { entscheideSperre, markiereNoShow, markiereWahrgenommen, nimmNoShowZurueck } from "@/lib/noshow";
 import { legeNotizAn } from "@/lib/rechte";
 import { prisma } from "@/lib/prisma";
 import { beendePraxisSitzung, istPraxisSitzung, praxisPasswortGesetzt, praxisPasswortStimmt, startePraxisSitzung } from "@/lib/sitzung";
@@ -110,4 +111,35 @@ export async function mfaNotiz(formData: FormData) {
   const terminId = Number(formData.get("termin"));
   await legeNotizAn(prisma, { art: "mfa" }, terminId, String(formData.get("text") ?? ""));
   redirect(`/praxis/termin/${terminId}`);
+}
+
+// ---------- F-006: No-Show und Prüfung ----------
+
+export async function terminErschienen(formData: FormData) {
+  await nurPraxis();
+  const terminId = Number(formData.get("termin"));
+  await markiereWahrgenommen(prisma, terminId, new Date());
+  redirect(`/praxis/termin/${terminId}`);
+}
+
+export async function terminNichtErschienen(formData: FormData) {
+  await nurPraxis();
+  const terminId = Number(formData.get("termin"));
+  const ergebnis = await markiereNoShow(prisma, terminId, new Date());
+  if (!ergebnis.ok) redirect(`/praxis/termin/${terminId}?fehler=${ergebnis.grund}`);
+  redirect(`/praxis/termin/${terminId}?noshow=${ergebnis.anzahl}${ergebnis.pruefungAngelegt ? "&pruefung=1" : ""}`);
+}
+
+export async function noShowZuruecknehmen(formData: FormData) {
+  await nurPraxis();
+  const terminId = Number(formData.get("termin"));
+  await nimmNoShowZurueck(prisma, terminId);
+  redirect(`/praxis/termin/${terminId}?zurueck=1`);
+}
+
+export async function sperreEntscheiden(formData: FormData) {
+  await nurPraxis();
+  const sperren = formData.get("entscheidung") === "sperren";
+  const ok = await entscheideSperre(prisma, Number(formData.get("pruefung")), sperren, new Date());
+  redirect(`/praxis/pruefung?${ok ? `entschieden=${sperren ? "gesperrt" : "verworfen"}` : "fehler=erledigt"}`);
 }

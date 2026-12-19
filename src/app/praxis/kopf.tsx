@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { CalendarDays, CalendarOff, LogOut, UserPlus } from "lucide-react";
+import { CalendarDays, CalendarOff, LogOut, ShieldAlert, UserPlus } from "lucide-react";
 import { offeneTermineGesamt } from "@/lib/abwesenheit";
+import { anzahlOffenePruefungen } from "@/lib/noshow";
 import { prisma } from "@/lib/prisma";
 import { praxisAbmelden } from "./aktionen";
 
@@ -17,7 +18,18 @@ async function OffeneBadge() {
   );
 }
 
-export function PraxisKopf({ aktiv }: { aktiv: "kalender" | "neu" | "abwesenheiten" }) {
+async function PruefungBadge() {
+  await connection();
+  const n = await anzahlOffenePruefungen(prisma);
+  if (n === 0) return null;
+  return (
+    <span className="ml-1 rounded-full bg-amber-500 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white tabular-nums" title="Fälle, bei denen die MFA über eine Sperre der Online-Buchung entscheiden muss">
+      {n}
+    </span>
+  );
+}
+
+export function PraxisKopf({ aktiv }: { aktiv: "kalender" | "neu" | "abwesenheiten" | "pruefung" }) {
   const reiter = (href: string, name: string, an: boolean, Icon: typeof CalendarDays, extra?: React.ReactNode) => (
     <Link
       href={href}
@@ -41,6 +53,15 @@ export function PraxisKopf({ aktiv }: { aktiv: "kalender" | "neu" | "abwesenheit
           CalendarOff,
           <Suspense fallback={null}>
             <OffeneBadge />
+          </Suspense>,
+        )}
+        {reiter(
+          "/praxis/pruefung",
+          "Prüfung",
+          aktiv === "pruefung",
+          ShieldAlert,
+          <Suspense fallback={null}>
+            <PruefungBadge />
           </Suspense>,
         )}
       </div>

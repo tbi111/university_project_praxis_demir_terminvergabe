@@ -11,6 +11,7 @@ const db = new PrismaClient({
 });
 
 async function main() {
+  await db.sperrpruefung.deleteMany();
   await db.notiz.deleteMany();
   await db.abwesenheit.deleteMany();
   await db.reservierung.deleteMany();
@@ -135,6 +136,23 @@ async function main() {
       });
     }
   }
+
+  // No-Shows (F-006): Paul Muster hat dreimal gefehlt, der Fall wartet auf die MFA. Mehmet Erfunden hat zweimal gefehlt und einen
+  // vergangenen Termin, den man selbst als "nicht erschienen" markieren kann. Gerd Probe war schon geprüft und ist gesperrt.
+  const heuteTag = berlinTag(jetzt);
+  const vergangen = (patientId: number, tageZurueck: number, status: string, uhrzeit = "09:00") =>
+    db.termin.create({
+      data: {
+        patientId, arztId: demir.id, terminartId: terminart["Beratung"], beginn: berlinZeitpunkt(tagPlus(heuteTag, -tageZurueck), uhrzeit),
+        status, quelle: "online", erstelltAm: plusMinuten(jetzt, -60 * 24 * (tageZurueck + 7)),
+      },
+    });
+  for (const t of [150, 90, 20]) await vergangen(1002, t, "no_show");
+  await db.sperrpruefung.create({ data: { patientId: 1002, anzahl: 3, ausgeloestAm: plusMinuten(jetzt, -60 * 24 * 20) } });
+  for (const t of [200, 60]) await vergangen(1005, t, "no_show");
+  await vergangen(1005, 2, "gebucht", "10:15");
+  for (const t of [300, 240, 180]) await vergangen(1003, t, "no_show");
+  await db.sperrpruefung.create({ data: { patientId: 1003, anzahl: 3, status: "gesperrt", ausgeloestAm: plusMinuten(jetzt, -60 * 24 * 175), entschiedenAm: plusMinuten(jetzt, -60 * 24 * 170) } });
 
   // Notizen: MFA-Notizen zum Termingrund und eine interne Notiz der Hausärzt:in (alles erfunden)
   const gruende = ["Husten seit einer Woche", "Möchte Impfstatus prüfen lassen", "Rückfrage zu Laborwerten", "Wiederkehrende Kopfschmerzen", "Check-up, letzter vor zwei Jahren"];

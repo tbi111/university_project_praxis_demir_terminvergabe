@@ -1,4 +1,4 @@
-// Datenmodell der Praxis Demir & Kollegen (Stand F-005).
+// Datenmodell der Praxis Demir & Kollegen (Stand F-006).
 // Änderungen nur als Migration: npx prisma migrate dev
 
 generator client {
@@ -21,6 +21,7 @@ model Patient {
   hausarzt           Arzt?           @relation("Hausarzt", fields: [hausarztId], references: [id])
   termine            Termin[]
   reservierungen     Reservierung[]
+  sperrpruefungen    Sperrpruefung[]
 }
 
 model Arzt {
@@ -127,4 +128,19 @@ model Notiz {
   verfasser   Arzt?    @relation(fields: [verfasserId], references: [id])
 
   @@index([terminId])
+}
+
+// Fall zur Prüfung nach dem dritten No-Show innerhalb von zwölf Monaten (BR4, W1).
+// Das System legt nur den Fall an. Gesperrt wird erst, wenn die MFA es bestätigt.
+model Sperrpruefung {
+  id           Int       @id @default(autoincrement())
+  patientId    Int
+  patient      Patient   @relation(fields: [patientId], references: [id])
+  status       String    @default("offen") // offen, gesperrt, verworfen
+  anzahl       Int // No-Shows im Zwölf-Monats-Fenster zum Zeitpunkt der Markierung
+  ausgeloestAm DateTime  @default(now())
+  entschiedenAm DateTime?
+
+  @@index([status])
+  @@index([patientId])
 }

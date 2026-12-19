@@ -1,41 +1,60 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { CalendarX2 } from "lucide-react";
+import { connection } from "next/server";
+import { CalendarX2, UserCheck, UserX, Undo2 } from "lucide-react";
+import { noShowsImFenster } from "@/lib/noshow";
 import { prisma } from "@/lib/prisma";
 import { sichtAufTermin } from "@/lib/rechte";
 import { Notizliste, NotizFormular } from "@/components/notizen";
 import { istPraxisSitzung } from "@/lib/sitzung";
 import { berlinTag, formatTag, formatUhrzeit } from "@/lib/zeit";
-import { Karte, Laden, Seitentitel, knopfNeben } from "@/components/ui";
+import { Karte, Laden, Meldung, Seitentitel, knopfNeben } from "@/components/ui";
 import { PraxisKopf } from "../../kopf";
-import { mfaNotiz, terminAbsagen } from "../../aktionen";
+import { mfaNotiz, noShowZuruecknehmen, terminAbsagen, terminErschienen, terminNichtErschienen } from "../../aktionen";
 
 const STATUS: Record<string, string> = { gebucht: "gebucht", abgesagt: "abgesagt", wahrgenommen: "wahrgenommen", no_show: "nicht erschienen" };
 
-export default function TerminSeite({ params }: PageProps<"/praxis/termin/[id]">) {
+type Suche = { noshow?: string; pruefung?: string; zurueck?: string; fehler?: string };
+
+export default function TerminSeite({ params, searchParams }: PageProps<"/praxis/termin/[id]">) {
   return (
     <main>
       <PraxisKopf aktiv="kalender" />
       <Suspense fallback={<Laden />}>
-        <Inhalt params={params} />
+        <Inhalt params={params} suche={searchParams as Promise<Suche>} />
       </Suspense>
     </main>
   );
 }
 
-async function Inhalt({ params }: { params: Promise<{ id: string }> }) {
+async function Inhalt({ params, suche }: { params: Promise<{ id: string }>; suche: Promise<Suche> }) {
   if (!(await istPraxisSitzung())) redirect("/praxis/anmelden");
+  await connection();
   const { id } = await params;
+  const { noshow, pruefung, zurueck, fehler } = await suche;
+  const jetzt = new Date();
   const termin = Number.isInteger(Number(id))
     ? await prisma.termin.findUnique({ where: { id: Number(id) }, include: { patient: true, arzt: true, terminart: true } })
     : null;
   if (!termin) notFound();
   const sicht = await sichtAufTermin(prisma, { art: "mfa" }, termin.id);
+  const vorbei = termin.beginn <= jetzt;
+  const noShows = await noShowsImFenster(prisma, termin.patientId, jetzt);
+  const offenerFall = await prisma.sperrpruefung.findFirst({ where: { patientId: termin.patientId, status: "offen" } });
 
   return (
     <>
       <Seitentitel titel={`${termin.terminart.bezeichnung} · ${termin.patient.name}`} />
+      {noshow && !pruefung && <Meldung art="hinweis">Als nicht erschienen markiert. Das ist das {noshow}. Mal in den letzten zwölf Monaten.</Meldung>}
+      {pruefung && (
+        <Meldung art="hinweis">
+          Als nicht erschienen markiert. Das war das {noshow}. Mal in zwölf Monaten, der Fall steht jetzt unter <Link href="/praxis/pruefung" className="underline">Prüfung</Link>. Gesperrt ist noch nichts.
+        </Meldung>
+      )}
+      {zurueck && <Meldung art="hinweis">Die Markierung ist zurückgenommen. Der Termin steht wieder auf „gebucht“.</Meldung>}
+      {fehler === "noch_nicht_vorbei" && <Meldung art="fehler">Der Termin liegt noch in der Zukunft und kann noch nicht als nicht erschienen gelten.</Meldung>}
+      {fehler && fehler !== "noch_nicht_vorbei" && <Meldung art="fehler">Der Status dieses Termins hat sich inzwischen geändert.</Meldung>}
       <div className="grid items-start gap-6 lg:grid-cols-2">
       <Karte>
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm">
@@ -62,12 +81,43 @@ async function Inhalt({ params }: { params: Promise<{ id: string }> }) {
             </span>
           </dd>
         </dl>
+        {(noShows.length > 0 || termin.patient.onlineGesperrt) && (
+          <p className="mt-5 rounded-xl bg-hinweis-hell px-4 py-3 text-sm">
+            {noShows.length > 0 && <>Nicht erschienen in den letzten zwölf Monaten: <strong className="tabular-nums">{noShows.length}</strong>. </>}
+            {termin.patient.onlineGesperrt && <>Online-Buchung gesperrt. </>}
+            {offenerFall && <Link href="/praxis/pruefung" className="font-medium underline">Fall wartet auf Entscheidung</Link>}
+          </p>
+        )}
         <div className="mt-6 flex flex-wrap gap-3 border-t border-linie pt-5">
           {termin.status === "gebucht" && (
             <form action={terminAbsagen}>
               <input type="hidden" name="termin" value={termin.id} />
               <button className="inline-flex items-center gap-2 rounded-full border border-fehler px-4 py-2 text-sm font-medium text-fehler transition hover:bg-fehler-hell">
                 <CalendarX2 aria-hidden className="size-4" /> Termin absagen
+              </button>
+            </form>
+          )}
+          {termin.status === "gebucht" && vorbei && (
+            <>
+              <form action={terminErschienen}>
+                <input type="hidden" name="termin" value={termin.id} />
+                <button className={knopfNeben}>
+                  <UserCheck aria-hidden className="size-4" /> Wahrgenommen
+                </button>
+              </form>
+              <form action={terminNichtErschienen}>
+                <input type="hidden" name="termin" value={termin.id} />
+                <button className="inline-flex items-center gap-2 rounded-full border border-fehler px-4 py-2 text-sm font-medium text-fehler transition hover:bg-fehler-hell">
+                  <UserX aria-hidden className="size-4" /> Nicht erschienen
+                </button>
+              </form>
+            </>
+          )}
+          {termin.status === "no_show" && (
+            <form action={noShowZuruecknehmen}>
+              <input type="hidden" name="termin" value={termin.id} />
+              <button className={knopfNeben}>
+                <Undo2 aria-hidden className="size-4" /> Markierung zurücknehmen
               </button>
             </form>
           )}
