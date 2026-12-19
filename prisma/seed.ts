@@ -3,6 +3,7 @@
 import "dotenv/config";
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { erzeugeErinnerungen, legeNachrichtAn } from "../src/lib/nachrichten";
 import { hashPasswort } from "../src/lib/passwort";
 import { berlinTag, berlinZeitpunkt, plusMinuten, tagPlus, wochentag } from "../src/lib/zeit";
 
@@ -11,6 +12,7 @@ const db = new PrismaClient({
 });
 
 async function main() {
+  await db.nachricht.deleteMany();
   await db.sperrpruefung.deleteMany();
   await db.notiz.deleteMany();
   await db.abwesenheit.deleteMany();
@@ -165,7 +167,18 @@ async function main() {
   });
   await db.notiz.create({ data: { terminId: frueher.id, typ: "arzt_intern", text: "Blutdruck leicht erhöht, in drei Wochen kontrollieren", verfasserId: demir.id } });
 
-  console.log(`Testdaten angelegt: ${arten.length} Terminarten, 3 Ärzt:innen, ${bloecke.length} Sprechzeiten, ${patienten.length} Patient:innen, ${await db.termin.count()} Termine, ${await db.abwesenheit.count()} Abwesenheit, ${await db.notiz.count()} Notizen`);
+  // Nachrichten (F-007): zu jedem kommenden Termin gibt es die Bestätigung, so wie sie bei der Buchung entstanden wäre.
+  // Patient:innen mit Einwilligung bekommen eine SMS, die anderen einen Brief. Dazu die Erinnerungen für die nächsten 24 Stunden.
+  const kommende = await db.termin.findMany({ where: { status: "gebucht", beginn: { gt: jetzt } }, orderBy: { id: "asc" } });
+  for (const t of kommende) await legeNachrichtAn(db, t.id, "bestaetigung", t.erstelltAm);
+  const abgesagt = await db.termin.findMany({ where: { status: "abgesagt" } });
+  for (const t of abgesagt) await legeNachrichtAn(db, t.id, "absage", t.abgesagtAm ?? jetzt);
+  await erzeugeErinnerungen(db, jetzt);
+  // Ein Teil der Briefe ist schon raus, der Rest bleibt für die Liste der MFA offen
+  const briefe = await db.nachricht.findMany({ where: { kanal: "brief" }, orderBy: { id: "asc" } });
+  for (const [i, b] of briefe.entries()) if (i % 2 === 0) await db.nachricht.update({ where: { id: b.id }, data: { status: "versendet", versendetAm: plusMinuten(b.erstelltAm, 60 * 5) } });
+
+  console.log(`Testdaten angelegt: ${arten.length} Terminarten, 3 Ärzt:innen, ${bloecke.length} Sprechzeiten, ${patienten.length} Patient:innen, ${await db.termin.count()} Termine, ${await db.abwesenheit.count()} Abwesenheit, ${await db.notiz.count()} Notizen, ${await db.nachricht.count()} Nachrichten`);
 }
 
 main().finally(() => db.$disconnect());

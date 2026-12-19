@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { CalendarDays, CalendarOff, LogOut, ShieldAlert, UserPlus } from "lucide-react";
+import { CalendarDays, CalendarOff, LogOut, MessageSquareText, ShieldAlert, UserPlus } from "lucide-react";
 import { offeneTermineGesamt } from "@/lib/abwesenheit";
+import { anzahlOffeneBriefe } from "@/lib/nachrichten";
 import { anzahlOffenePruefungen } from "@/lib/noshow";
 import { prisma } from "@/lib/prisma";
 import { praxisAbmelden } from "./aktionen";
@@ -29,7 +30,18 @@ async function PruefungBadge() {
   );
 }
 
-export function PraxisKopf({ aktiv }: { aktiv: "kalender" | "neu" | "abwesenheiten" | "pruefung" }) {
+async function BriefBadge() {
+  await connection();
+  const n = await anzahlOffeneBriefe(prisma);
+  if (n === 0) return null;
+  return (
+    <span className="ml-1 rounded-full bg-amber-500 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white tabular-nums" title="Briefe, die noch geschrieben werden müssen">
+      {n}
+    </span>
+  );
+}
+
+export function PraxisKopf({ aktiv }: { aktiv: "kalender" | "neu" | "abwesenheiten" | "pruefung" | "nachrichten" }) {
   const reiter = (href: string, name: string, an: boolean, Icon: typeof CalendarDays, extra?: React.ReactNode) => (
     <Link
       href={href}
@@ -62,6 +74,15 @@ export function PraxisKopf({ aktiv }: { aktiv: "kalender" | "neu" | "abwesenheit
           ShieldAlert,
           <Suspense fallback={null}>
             <PruefungBadge />
+          </Suspense>,
+        )}
+        {reiter(
+          "/praxis/nachrichten",
+          "Nachrichten",
+          aktiv === "nachrichten",
+          MessageSquareText,
+          <Suspense fallback={null}>
+            <BriefBadge />
           </Suspense>,
         )}
       </div>

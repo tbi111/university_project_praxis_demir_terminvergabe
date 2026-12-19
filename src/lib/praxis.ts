@@ -1,4 +1,5 @@
 import type { Db } from "./prisma";
+import { legeNachrichtAn } from "./nachrichten";
 import { AKUTSPRECHSTUNDE, belegungen, freieSlots, ladeAngebot, normalisiereNummer } from "./buchung";
 import { ueberschneidet } from "./slots";
 import { berlinTag, berlinZeitpunkt, istGueltigerTag, plusMinuten, tagPlus, wochentag } from "./zeit";
@@ -102,6 +103,7 @@ export async function buchePraxis(
         data: { status: "abgesagt", abgesagtAm: jetzt, abgesagtUeber: "telefon" },
       });
     }
+    await legeNachrichtAn(tx as unknown as Db, termin.id, "bestaetigung", jetzt);
     return { ok: true as const, terminId: termin.id };
   });
 }
@@ -112,7 +114,9 @@ export async function sageTerminAb(db: Db, terminId: number, jetzt = new Date())
     where: { id: terminId, status: "gebucht" },
     data: { status: "abgesagt", abgesagtAm: jetzt, abgesagtUeber: "telefon" },
   });
-  return count === 1;
+  if (count !== 1) return false;
+  await legeNachrichtAn(db, terminId, "absage", jetzt);
+  return true;
 }
 
 // ---------- Nächste freie Termine fürs Telefonat ----------

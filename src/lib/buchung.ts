@@ -1,4 +1,5 @@
 import type { Db } from "./prisma";
+import { legeNachrichtAn } from "./nachrichten";
 import { berechneFreieSlots, ueberschneidet, type Belegung, type Tagesslots } from "./slots";
 import { berlinTag, istGueltigerTag, plusMinuten, tagPlus } from "./zeit";
 
@@ -177,6 +178,7 @@ export async function bucheReservierung(db: Db, params: { reservierungId: string
       data: { patientId, arztId: r.arztId, terminartId: r.terminartId, beginn: r.beginn, status: "gebucht", quelle: "online" },
     });
     await tx.reservierung.delete({ where: { id: r.id } });
+    await legeNachrichtAn(tx as unknown as Db, termin.id, "bestaetigung", jetzt);
     return { ok: true as const, terminId: termin.id };
   });
 }
@@ -212,5 +214,7 @@ export async function sageOnlineAb(db: Db, params: { terminId: number; patientId
     where: { id: terminId, patientId, status: "gebucht" },
     data: { status: "abgesagt", abgesagtAm: jetzt, abgesagtUeber: "online" },
   });
-  return count === 1 ? { ok: true } : { ok: false, grund: "nicht_gebucht" };
+  if (count !== 1) return { ok: false, grund: "nicht_gebucht" };
+  await legeNachrichtAn(db, terminId, "absage", jetzt);
+  return { ok: true };
 }

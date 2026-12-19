@@ -1,4 +1,4 @@
-// Datenmodell der Praxis Demir & Kollegen (Stand F-006).
+// Datenmodell der Praxis Demir & Kollegen (Stand F-007).
 // Änderungen nur als Migration: npx prisma migrate dev
 
 generator client {
@@ -22,6 +22,7 @@ model Patient {
   termine            Termin[]
   reservierungen     Reservierung[]
   sperrpruefungen    Sperrpruefung[]
+  nachrichten        Nachricht[]
 }
 
 model Arzt {
@@ -84,6 +85,7 @@ model Termin {
   arzt        Arzt      @relation(fields: [arztId], references: [id])
   terminart   Terminart @relation(fields: [terminartId], references: [id])
   notizen     Notiz[]
+  nachrichten Nachricht[]
 
   @@index([arztId, beginn])
 }
@@ -143,4 +145,24 @@ model Sperrpruefung {
 
   @@index([status])
   @@index([patientId])
+}
+
+// Bestätigung, Erinnerung oder Absage an eine Patient:in (Nachr. 10).
+// Mit gespeicherter Einwilligung geht eine SMS raus, sonst ein Brief. E-Mail gibt es nicht.
+// Einen echten SMS-Anbieter gibt es noch nicht, der Eintrag hier ist der Postausgang.
+model Nachricht {
+  id         Int       @id @default(autoincrement())
+  patientId  Int
+  patient    Patient   @relation(fields: [patientId], references: [id])
+  terminId   Int?
+  termin     Termin?   @relation(fields: [terminId], references: [id])
+  art        String // bestaetigung, erinnerung, absage
+  kanal      String // sms, brief
+  text       String
+  status     String    @default("bereit") // bereit (Brief muss noch geschrieben werden), versendet
+  erstelltAm DateTime  @default(now())
+  versendetAm DateTime?
+
+  @@index([status, kanal])
+  @@index([terminId, art])
 }

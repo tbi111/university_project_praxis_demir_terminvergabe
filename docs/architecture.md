@@ -1,6 +1,6 @@
 # architecture.md
 
-Stand: 08.12.2026, nach F-006 (Phase 1 abgeschlossen, Phase 2 begonnen).
+Stand: 19.12.2026, nach F-007 (Phase 1 abgeschlossen, Phase 2 läuft).
 
 ## Stack
 
@@ -24,6 +24,7 @@ Die App ist in drei Schichten aufgeteilt. Die Seiten unter `src/app/` zeigen nur
 - `src/lib/rechte.ts`: die zentrale Stelle für die Rechte. Hier wird entschieden, was MFA, Hausärzt:in und Vertretung zu einem Termin sehen und welche Notizen sie schreiben dürfen.
 - `src/lib/passwort.ts`: speichert und prüft die Passwörter der Ärzt:innen als scrypt-Hash.
 - `src/lib/abwesenheit.ts`: Abwesenheiten anlegen, prüfen und löschen sowie die betroffenen Termine finden.
+- `src/lib/nachrichten.ts`: legt Bestätigung, Erinnerung und Absage an. Mit Einwilligung als SMS, sonst als Brief. Die SMS ist ein Platzhalter ohne Anbieter (Nachr. 10).
 - `src/lib/noshow.ts`: markiert Nichterscheinen, zählt in einem rollierenden Zwölf-Monats-Fenster, legt beim dritten Mal einen Fall zur Prüfung an und setzt die Sperre erst, wenn die MFA es bestätigt (BR4, W1).
 - `src/lib/slots.ts`: berechnet freie Zeiten aus den Sprechzeiten. Die Akutsprechstunde bekommt nur Akutblöcke, alle anderen Terminarten nur normale Sprechzeiten. Belegte Zeiten fallen weg.
 - `src/lib/zeit.ts`: rechnet alle Zeiten in Europe/Berlin, auch über die Zeitumstellung.

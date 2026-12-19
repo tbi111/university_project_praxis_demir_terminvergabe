@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { legeAbwesenheitAn, loescheAbwesenheit } from "@/lib/abwesenheit";
 import { buchePraxis, legePatientAn, sageTerminAb } from "@/lib/praxis";
+import { briefErledigt, erzeugeErinnerungen } from "@/lib/nachrichten";
 import { entscheideSperre, markiereNoShow, markiereWahrgenommen, nimmNoShowZurueck } from "@/lib/noshow";
 import { legeNotizAn } from "@/lib/rechte";
 import { prisma } from "@/lib/prisma";
@@ -142,4 +143,18 @@ export async function sperreEntscheiden(formData: FormData) {
   const sperren = formData.get("entscheidung") === "sperren";
   const ok = await entscheideSperre(prisma, Number(formData.get("pruefung")), sperren, new Date());
   redirect(`/praxis/pruefung?${ok ? `entschieden=${sperren ? "gesperrt" : "verworfen"}` : "fehler=erledigt"}`);
+}
+
+// ---------- F-007: Nachrichten ----------
+
+export async function erinnerungenErzeugen() {
+  await nurPraxis();
+  const anzahl = await erzeugeErinnerungen(prisma, new Date());
+  redirect(`/praxis/nachrichten?erinnert=${anzahl}`);
+}
+
+export async function briefAlsErledigtMarkieren(formData: FormData) {
+  await nurPraxis();
+  const ok = await briefErledigt(prisma, Number(formData.get("nachricht")), new Date());
+  redirect(`/praxis/nachrichten?${ok ? "erledigt=1" : "fehler=erledigt"}`);
 }

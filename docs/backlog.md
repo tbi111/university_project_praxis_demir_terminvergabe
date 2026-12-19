@@ -8,7 +8,7 @@
 | F-004 | MFA trägt eine Abwesenheit (Ärzt:in oder ganze Praxis) ein und arbeitet die Liste der betroffenen Termine ab | 1 | fertig | Abwesenheit, Arzt, Termin |
 | F-005 | Ärzt:in öffnet die eigene Tagesliste, sieht Termingrund und Notizen und behandelt als Vertretung mit eingeschränkter Sicht | 1 | fertig | Arzt, Patient, Termin, Notiz |
 | F-006 | MFA erfasst ein Nichterscheinen, das System markiert beim dritten No-Show in zwölf Monaten, die MFA sperrt von Hand | 2 | fertig | BR4 · Patient, Termin, Sperrpruefung |
-| F-007 | Patient:in mit gespeicherter Einwilligung bekommt Bestätigung und Erinnerung per SMS | 2 | offen | Patient, Termin |
+| F-007 | Patient:in mit gespeicherter Einwilligung bekommt Bestätigung und Erinnerung per SMS, alle anderen einen Brief | 2 | fertig | Nachr. 10 · Patient, Termin, Nachricht |
 | F-008 | Fällt die Praxissoftware aus, sieht die Patient:in einen Hinweis statt der Buchung, und nichts wird zwischengespeichert | 2 | offen | BR5 · Termin |
 | F-009 | Patient:in beantragt ein Wiederholungsrezept, Ärzt:in gibt es frei, danach wird die Abholung gebucht | 3 | offen | BR2 · Wiederholungsrezept, Patient, Arzt, Terminart, Termin |
 | F-010 | Patient:in füllt nach der Online-Buchung freiwillig den Fragebogen zur Terminart aus | 3 | offen | Termin, Terminart (neu: Fragebogen, Fragebogenantwort) |
