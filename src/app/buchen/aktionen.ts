@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { bucheReservierung, identifiziere, reserviere, sageOnlineAb } from "@/lib/buchung";
+import { speichereAntworten } from "@/lib/fragebogen";
 import { prisma } from "@/lib/prisma";
 import { beantrageRezept } from "@/lib/rezept";
 import { beendeSitzung, sitzungPatientId, starteSitzung } from "@/lib/sitzung";
@@ -92,4 +93,24 @@ export async function rezeptBeantragen(_vorher: AntragZustand, formData: FormDat
     return { fehler, medikament };
   }
   redirect("/buchen/rezepte?beantragt=1");
+}
+
+export type FragebogenZustand = { fehler?: string; werte?: Record<string, string> };
+
+export async function fragebogenSpeichern(_vorher: FragebogenZustand, formData: FormData): Promise<FragebogenZustand> {
+  const patientId = await sitzungPatientId();
+  if (!patientId) redirect("/buchen");
+  const terminId = Number(formData.get("termin"));
+  const eingaben = Object.fromEntries(
+    [...formData].filter(([name]) => name.startsWith("frage_")).map(([name, wert]) => [name.slice("frage_".length), String(wert)]),
+  );
+  const ergebnis = await speichereAntworten(prisma, { patientId, terminId, eingaben, jetzt: new Date() });
+  if (!ergebnis.ok) {
+    const fehler = {
+      nicht_moeglich: "Für diesen Termin lässt sich der Fragebogen nicht mehr ausfüllen.",
+      eingabe: "Bitte prüfen Sie Ihre Antworten. Jede darf höchstens 500 Zeichen lang sein.",
+    }[ergebnis.grund];
+    return { fehler, werte: eingaben };
+  }
+  redirect(`/buchen/meine-termine?fragebogen=${ergebnis.gespeichert ? "gespeichert" : "leer"}`);
 }

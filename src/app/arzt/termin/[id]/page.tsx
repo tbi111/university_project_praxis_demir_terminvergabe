@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { sichtAufTermin } from "@/lib/rechte";
 import { sitzungArztId } from "@/lib/sitzung";
 import { berlinTag, formatTag, formatTagKurz, formatUhrzeit } from "@/lib/zeit";
+import { Antwortliste } from "@/components/antworten";
 import { Notizliste, NotizFormular } from "@/components/notizen";
 import { Karte, Laden, Meldung, knopfNeben } from "@/components/ui";
 import { ArztKopf } from "../../kopf";
@@ -106,6 +107,13 @@ async function Inhalt({ params, suche }: { params: Promise<{ id: string }>; such
         </Karte>
       </div>
 
+      {sicht.antworten && (
+        <Karte className="mt-6">
+          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-gedaempft">Fragebogen der Patient:in</h2>
+          <Antwortliste antworten={sicht.antworten} />
+        </Karte>
+      )}
+
       {modus === "hausarzt" && sicht.verlauf.length > 0 && (
         <section className="mt-8">
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gedaempft">Weitere Termine dieser Patient:in</h2>
@@ -121,6 +129,11 @@ async function Inhalt({ params, suche }: { params: Promise<{ id: string }>; such
                     {v.status === "abgesagt" && <span className="ml-2 rounded-full bg-fehler-hell px-2 py-0.5 text-xs text-fehler">abgesagt</span>}
                   </p>
                   <Notizliste notizen={v.notizen} leer="Keine Notizen." />
+                  {v.antworten && (
+                    <div className="mt-3 border-t border-linie pt-3">
+                      <Antwortliste antworten={v.antworten} />
+                    </div>
+                  )}
                 </Karte>
               </li>
             ))}

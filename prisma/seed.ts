@@ -18,6 +18,8 @@ async function main() {
   await db.notiz.deleteMany();
   await db.abwesenheit.deleteMany();
   await db.reservierung.deleteMany();
+  await db.fragebogenantwort.deleteMany();
+  await db.fragebogen.deleteMany();
   await db.termin.deleteMany();
   await db.wiederholungsrezept.deleteMany();
   await db.sprechzeit.deleteMany();
@@ -38,6 +40,15 @@ async function main() {
   ];
   const terminart: Record<string, number> = {};
   for (const a of arten) terminart[a.bezeichnung] = (await db.terminart.create({ data: a })).id;
+
+  // Fragebögen je Terminart (F-010). Die Fragen sind erfunden, die SPEC nennt keine.
+  const jaNein = ["Ja", "Nein"];
+  const boegen = [
+    { art: "Beratung", fragen: [{ id: "anlass", text: "Worum geht es bei Ihrem Termin?" }, { id: "dauer", text: "Seit wann besteht das Anliegen?", optionen: ["Seit wenigen Tagen", "Seit einigen Wochen", "Schon länger"] }] },
+    { art: "Vorsorge", fragen: [{ id: "beschwerden", text: "Haben Sie zurzeit Beschwerden? Wenn ja, welche?" }, { id: "medikamente", text: "Nehmen Sie regelmäßig Medikamente?", optionen: jaNein }] },
+    { art: "Impfung", fragen: [{ id: "welche", text: "Welche Impfung wünschen Sie?" }, { id: "impfpass", text: "Können Sie Ihren Impfpass mitbringen?", optionen: jaNein }] },
+  ];
+  for (const { art, fragen } of boegen) await db.fragebogen.create({ data: { terminartId: terminart[art], titel: `Vor Ihrem Termin: ${art}`, fragen } });
 
   // Demo-Passwörter für den Bereich der Ärzt:innen, gespeichert nur als Hash (siehe README)
   const demir = await db.arzt.create({ data: { name: "Demir", titel: "Dr.", passwortHash: hashPasswort("demir-2026") } });

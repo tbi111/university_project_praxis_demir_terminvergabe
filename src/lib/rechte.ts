@@ -1,3 +1,4 @@
+import type { Antwort } from "./fragebogen";
 import type { Db } from "./prisma";
 import { pruefePasswort } from "./passwort";
 import { berlinZeitpunkt, tagPlus } from "./zeit";
@@ -32,13 +33,21 @@ function erlaubteNotiz(modus: Sichtmodus, rolle: Rolle, notiz: { typ: string; ve
   return modus === "vertretung" && rolle.art === "arzt" && notiz.typ === "vertretung" && notiz.verfasserId === rolle.arztId;
 }
 
+/**
+ * Fragebogen-Antworten liest nur die Hausärzt:in. Ob MFAs sie sehen dürfen, ist offen (Nachr. 17), bis dahin
+ * gilt die vorsichtige Annahme. Die Vertretung bekommt laut SPEC nur Termingrund, MFA-Notiz und Basisakte.
+ */
+function antwortenFuer(modus: Sichtmodus, abgabe: { antworten: unknown } | null): Antwort[] | null {
+  return modus === "hausarzt" && abgabe ? (abgabe.antworten as Antwort[]) : null;
+}
+
 const notizAuswahl = { include: { verfasser: true }, orderBy: { erstelltAm: "asc" as const } };
 
 /** Alles, was eine Rolle zu einem Termin sehen darf, oder null ohne Zugriff. */
 export async function sichtAufTermin(db: Db, rolle: Rolle, terminId: number) {
   const termin = await db.termin.findUnique({
     where: { id: terminId },
-    include: { patient: { include: { hausarzt: true } }, arzt: true, terminart: true, notizen: notizAuswahl, rezept: true },
+    include: { patient: { include: { hausarzt: true } }, arzt: true, terminart: true, notizen: notizAuswahl, rezept: true, fragebogenantwort: true },
   });
   if (!termin) return null;
   const modus = sichtmodus(rolle, termin);
@@ -52,7 +61,7 @@ export async function sichtAufTermin(db: Db, rolle: Rolle, terminId: number) {
     modus === "hausarzt"
       ? await db.termin.findMany({
           where: { patientId: termin.patientId, id: { not: termin.id } },
-          include: { arzt: true, terminart: true, notizen: notizAuswahl },
+          include: { arzt: true, terminart: true, notizen: notizAuswahl, fragebogenantwort: true },
           orderBy: { beginn: "desc" },
           take: 20,
         })
@@ -65,9 +74,10 @@ export async function sichtAufTermin(db: Db, rolle: Rolle, terminId: number) {
     hausarzt: modus === "vertretung" ? null : termin.patient.hausarzt,
     smsEinwilligung: modus === "mfa" ? termin.patient.smsEinwilligung : undefined,
     notizen,
+    antworten: antwortenFuer(modus, termin.fragebogenantwort),
     // Die Vertretung sieht nur den Termingrund, nicht das Medikament
     rezept: modus === "vertretung" || !termin.rezept ? null : { medikament: termin.rezept.medikament, status: termin.rezept.status },
-    verlauf,
+    verlauf: verlauf.map(({ fragebogenantwort, ...v }) => ({ ...v, antworten: antwortenFuer(modus, fragebogenantwort) })),
   };
 }
 

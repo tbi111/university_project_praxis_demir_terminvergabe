@@ -10,6 +10,8 @@ export async function testdatenAnlegen() {
   await db.notiz.deleteMany();
   await db.abwesenheit.deleteMany();
   await db.reservierung.deleteMany();
+  await db.fragebogenantwort.deleteMany();
+  await db.fragebogen.deleteMany();
   await db.termin.deleteMany();
   await db.wiederholungsrezept.deleteMany();
   await db.sprechzeit.deleteMany();

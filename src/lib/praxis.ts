@@ -108,10 +108,14 @@ export async function buchePraxis(
     });
     // Umbuchen (F-004): der alte Termin wird erst abgesagt, wenn der neue sicher gebucht ist
     if (ersetztTerminId) {
-      await tx.termin.updateMany({
+      const { count } = await tx.termin.updateMany({
         where: { id: ersetztTerminId, patientId, status: "gebucht" },
         data: { status: "abgesagt", abgesagtAm: jetzt, abgesagtUeber: "telefon" },
       });
+      // Ausgefüllte Fragen ziehen mit, solange es dieselbe Terminart bleibt (F-010)
+      if (count === 1) {
+        await tx.fragebogenantwort.updateMany({ where: { terminId: ersetztTerminId, fragebogen: { terminartId } }, data: { terminId: termin.id } });
+      }
     }
     await legeNachrichtAn(tx as unknown as Db, termin.id, "bestaetigung", jetzt);
     return { ok: true as const, terminId: termin.id };

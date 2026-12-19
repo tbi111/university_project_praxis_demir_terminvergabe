@@ -1,4 +1,4 @@
-// Datenmodell der Praxis Demir & Kollegen (Stand F-009).
+// Datenmodell der Praxis Demir & Kollegen (Stand F-010).
 // Änderungen nur als Migration: npx prisma migrate dev
 
 generator client {
@@ -50,6 +50,7 @@ model Terminart {
   aerzte         ArztTerminart[]
   termine        Termin[]
   reservierungen Reservierung[]
+  fragebogen     Fragebogen?
 }
 
 // n:m zwischen Arzt und Terminart (SPEC: nicht jeder Arzt bietet jede Terminart an)
@@ -90,6 +91,7 @@ model Termin {
   terminart   Terminart @relation(fields: [terminartId], references: [id])
   notizen     Notiz[]
   nachrichten Nachricht[]
+  fragebogenantwort Fragebogenantwort?
 
   @@index([arztId, beginn])
 }
@@ -198,4 +200,27 @@ model Wiederholungsrezept {
 
   @@index([patientId])
   @@index([status])
+}
+
+// Freiwilliger Fragebogen zur Terminart (Nachr. 16, 17). Höchstens einer je Terminart.
+model Fragebogen {
+  id          Int                  @id @default(autoincrement())
+  terminartId Int                  @unique
+  terminart   Terminart            @relation(fields: [terminartId], references: [id])
+  titel       String
+  fragen      Json // Liste aus { id, text, optionen? }
+  antworten   Fragebogenantwort[]
+}
+
+// Die Antworten hängen am Termin, höchstens eine Abgabe je Termin (Nachr. 17).
+// Wer sie lesen darf, steht in src/lib/rechte.ts.
+model Fragebogenantwort {
+  id           Int        @id @default(autoincrement())
+  terminId     Int        @unique
+  termin       Termin     @relation(fields: [terminId], references: [id])
+  fragebogenId Int
+  fragebogen   Fragebogen @relation(fields: [fragebogenId], references: [id])
+  antworten    Json // Liste aus { frage, antwort }, die Frage wird mitgespeichert
+  erstelltAm   DateTime   @default(now())
+  geaendertAm  DateTime?
 }
