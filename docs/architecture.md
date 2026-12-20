@@ -34,6 +34,10 @@ Die App ist in drei Schichten aufgeteilt. Die Seiten unter `src/app/` zeigen nur
 - `prisma/schema.prisma`: Datenmodell. `prisma/seed.ts` legt erfundene Testdaten an.
 - `tests/`: Tests für BR1, BR2, BR3, den Schutz vor Doppelbuchungen, den Praxisbereich, die Abwesenheiten, die Rechte bei Notizen und Vertretung die No-Show-Zählung, die Nachrichten, den Ausfall der Praxissoftware und die Wiederholungsrezepte.
 
+## Sprechzeiten
+
+Die Wochenpläne pflegt die MFA unter `/praxis/sprechzeiten`, die Regeln stehen in `src/lib/sprechzeit.ts`. Aus den Blöcken entstehen die freien Zeiten, Akutblöcke nur für die Akutsprechstunde.
+
 ## Doppelbuchungen
 
 Eine Uhrzeit kann nur einmal vergeben werden. Wählt jemand eine Uhrzeit, lege ich zuerst eine Reservierung für zwei Minuten an. Erst beim Bestätigen wird daraus ein Termin. Beide Schritte laufen in einer Datenbank-Transaktion und prüfen dort noch einmal, ob sich etwas überschneidet. Die Prüfung nur in der Oberfläche würde nicht reichen, da zwei Personen gleichzeitig dieselbe Seite offen haben können. Zusätzlich lehnt die Datenbank selbst zwei überschneidende Termine bei derselben Ärzt:in ab (Trigger in der Migration `doppelbuchung_sperre`).

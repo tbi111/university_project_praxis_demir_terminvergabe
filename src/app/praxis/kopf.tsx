@@ -1,12 +1,13 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { CalendarDays, CalendarOff, LogOut, MessageSquareText, ShieldAlert, Unplug, UserPlus } from "lucide-react";
+import { CalendarDays, CalendarOff, Clock, LogOut, MessageSquareText, ShieldAlert, Unplug, UserPlus } from "lucide-react";
 import { offeneTermineGesamt } from "@/lib/abwesenheit";
 import { anzahlOffeneBriefe } from "@/lib/nachrichten";
 import { anzahlOffenePruefungen } from "@/lib/noshow";
 import { prisma } from "@/lib/prisma";
 import { pvsVerbunden } from "@/lib/pvs";
+import { termineAusserhalb } from "@/lib/sprechzeit";
 import { knopfNeben, Meldung } from "@/components/ui";
 import { praxisAbmelden, pvsUmschalten } from "./aktionen";
 
@@ -16,6 +17,17 @@ async function OffeneBadge() {
   if (n === 0) return null;
   return (
     <span className="ml-1 rounded-full bg-amber-500 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white tabular-nums" title="Termine, die wegen Abwesenheit noch umgebucht oder abgesagt werden müssen">
+      {n}
+    </span>
+  );
+}
+
+async function AusserhalbBadge() {
+  await connection();
+  const n = (await termineAusserhalb(prisma, new Date())).length;
+  if (n === 0) return null;
+  return (
+    <span className="ml-1 rounded-full bg-amber-500 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white tabular-nums" title="Termine, die nach einer Änderung außerhalb der Sprechzeiten liegen">
       {n}
     </span>
   );
@@ -67,12 +79,12 @@ async function PvsStatus() {
   );
 }
 
-export function PraxisKopf({ aktiv }: { aktiv: "kalender" | "neu" | "abwesenheiten" | "pruefung" | "nachrichten" }) {
+export function PraxisKopf({ aktiv }: { aktiv: "kalender" | "neu" | "abwesenheiten" | "sprechzeiten" | "pruefung" | "nachrichten" }) {
   const reiter = (href: string, name: string, an: boolean, Icon: typeof CalendarDays, extra?: React.ReactNode) => (
     <Link
       href={href}
       aria-current={an ? "page" : undefined}
-      className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition ${an ? "bg-petrol text-white" : "text-tinte hover:bg-petrol-hell"}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium transition ${an ? "bg-petrol text-white" : "text-tinte hover:bg-petrol-hell"}`}
     >
       <Icon aria-hidden className="size-4" />
       {name}
@@ -82,7 +94,7 @@ export function PraxisKopf({ aktiv }: { aktiv: "kalender" | "neu" | "abwesenheit
   return (
     <>
       <nav className="mb-8 flex flex-wrap items-center justify-between gap-3 border-b border-linie pb-4">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-1">
           {reiter("/praxis/kalender", "Kalender", aktiv === "kalender", CalendarDays)}
           {reiter("/praxis/neu", "Termin anlegen", aktiv === "neu", UserPlus)}
           {reiter(
@@ -92,6 +104,15 @@ export function PraxisKopf({ aktiv }: { aktiv: "kalender" | "neu" | "abwesenheit
             CalendarOff,
             <Suspense fallback={null}>
               <OffeneBadge />
+            </Suspense>,
+          )}
+          {reiter(
+            "/praxis/sprechzeiten",
+            "Sprechzeiten",
+            aktiv === "sprechzeiten",
+            Clock,
+            <Suspense fallback={null}>
+              <AusserhalbBadge />
             </Suspense>,
           )}
           {reiter(

@@ -8,6 +8,7 @@ import { entscheideSperre, markiereNoShow, markiereWahrgenommen, nimmNoShowZurue
 import { legeNotizAn } from "@/lib/rechte";
 import { prisma } from "@/lib/prisma";
 import { setzePvsVerbindung } from "@/lib/pvs";
+import { legeSprechzeitAn, loescheSprechzeit } from "@/lib/sprechzeit";
 import { beendePraxisSitzung, istPraxisSitzung, praxisPasswortGesetzt, praxisPasswortStimmt, startePraxisSitzung } from "@/lib/sitzung";
 import { berlinTag } from "@/lib/zeit";
 
@@ -166,4 +167,31 @@ export async function pvsUmschalten(formData: FormData) {
   await nurPraxis();
   await setzePvsVerbindung(prisma, formData.get("verbunden") === "ja", new Date());
   redirect("/praxis/kalender");
+}
+
+// ---------- F-004: Sprechzeiten ----------
+
+export type SprechzeitZustand = {
+  fehler?: Partial<Record<"arzt" | "wochentag" | "beginn" | "ende" | "zeitraum", string>>;
+  werte?: Record<string, string>;
+};
+
+export async function sprechzeitAnlegen(_vorher: SprechzeitZustand, formData: FormData): Promise<SprechzeitZustand> {
+  await nurPraxis();
+  const werte = Object.fromEntries(["arzt", "wochentag", "beginn", "ende", "akut"].map((k) => [k, String(formData.get(k) ?? "")]));
+  const ergebnis = await legeSprechzeitAn(prisma, {
+    arztId: Number(werte.arzt),
+    wochentag: Number(werte.wochentag),
+    beginn: werte.beginn,
+    ende: werte.ende,
+    akut: werte.akut === "ja",
+  });
+  if (!ergebnis.ok) return { fehler: ergebnis.fehler, werte };
+  redirect("/praxis/sprechzeiten?neu=1");
+}
+
+export async function sprechzeitLoeschen(formData: FormData) {
+  await nurPraxis();
+  await loescheSprechzeit(prisma, Number(formData.get("sprechzeit")));
+  redirect("/praxis/sprechzeiten?geloescht=1");
 }
