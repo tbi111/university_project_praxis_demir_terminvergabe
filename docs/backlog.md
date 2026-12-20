@@ -26,4 +26,4 @@ Phase 1 = Version 1, Phase 2 = Version 1 falls Zeit bleibt, Phase 3 = später (s
 
 ## Bugs
 
-- [ ]
+- [x] Doppelbuchungen verhinderte nur der Programmcode, nicht die Datenbank (F-002, behoben am 20.12.2026)

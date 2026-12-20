@@ -36,7 +36,7 @@ Die App ist in drei Schichten aufgeteilt. Die Seiten unter `src/app/` zeigen nur
 
 ## Doppelbuchungen
 
-Eine Uhrzeit kann nur einmal vergeben werden. Wählt jemand eine Uhrzeit, lege ich zuerst eine Reservierung für zwei Minuten an. Erst beim Bestätigen wird daraus ein Termin. Beide Schritte laufen in einer Datenbank-Transaktion und prüfen dort noch einmal, ob sich etwas überschneidet. Die Prüfung nur in der Oberfläche würde nicht reichen, da zwei Personen gleichzeitig dieselbe Seite offen haben können.
+Eine Uhrzeit kann nur einmal vergeben werden. Wählt jemand eine Uhrzeit, lege ich zuerst eine Reservierung für zwei Minuten an. Erst beim Bestätigen wird daraus ein Termin. Beide Schritte laufen in einer Datenbank-Transaktion und prüfen dort noch einmal, ob sich etwas überschneidet. Die Prüfung nur in der Oberfläche würde nicht reichen, da zwei Personen gleichzeitig dieselbe Seite offen haben können. Zusätzlich lehnt die Datenbank selbst zwei überschneidende Termine bei derselben Ärzt:in ab (Trigger in der Migration `doppelbuchung_sperre`).
 
 Die MFA bucht am Telefon direkt, ohne Reservierung. Läuft gerade eine Online-Reservierung, ist diese Zeit aber auch für sie belegt. Umgekehrt scheitert eine Online-Buchung, wenn die MFA die Zeit inzwischen vergeben hat. Abwesenheiten zählen in derselben Prüfung wie belegte Zeiten.
 

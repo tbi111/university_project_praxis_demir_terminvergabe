@@ -66,3 +66,34 @@ describe("Reservieren und Buchen ohne Doppelbuchung", () => {
     expect((await reserviereVorsorge(daten.anna.id)).ok).toBe(true);
   });
 });
+
+describe("Schutz gegen Doppelbuchung in der Datenbank", () => {
+  let daten: Awaited<ReturnType<typeof testdatenAnlegen>>;
+  beforeEach(async () => {
+    daten = await testdatenAnlegen();
+  });
+
+  const lege = (patientId: number, beginn: Date, status = "gebucht", arztId = daten.demir.id) =>
+    db.termin.create({ data: { patientId, arztId, terminartId: daten.arten.vorsorge.id, beginn, status } });
+
+  it("lehnt überschneidende Termine bei derselben Ärzt:in ab, auch am Programmcode vorbei", async () => {
+    await lege(daten.anna.id, ACHT_UHR);
+    await expect(lege(daten.privat.id, ACHT_UHR)).rejects.toThrow();
+    await expect(lege(daten.privat.id, plusMinuten(ACHT_UHR, 15))).rejects.toThrow();
+    await expect(lege(daten.privat.id, plusMinuten(ACHT_UHR, -15))).rejects.toThrow();
+    expect(await db.termin.count()).toBe(1);
+  });
+
+  it("erlaubt direkt anschließende Termine und andere Ärzt:innen", async () => {
+    await lege(daten.anna.id, ACHT_UHR);
+    await lege(daten.privat.id, plusMinuten(ACHT_UHR, 30));
+    await lege(daten.privat.id, ACHT_UHR, "gebucht", daten.schaefer.id);
+    expect(await db.termin.count()).toBe(3);
+  });
+
+  it("gibt abgesagte Zeiten frei, lässt sie aber nicht doppelt wiederbeleben", async () => {
+    const alt = await lege(daten.anna.id, ACHT_UHR, "abgesagt");
+    await lege(daten.privat.id, ACHT_UHR);
+    await expect(db.termin.update({ where: { id: alt.id }, data: { status: "gebucht" } })).rejects.toThrow();
+  });
+});

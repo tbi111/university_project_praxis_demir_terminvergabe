@@ -10,7 +10,8 @@ export default function setup() {
     new Database("prisma/test.db").exec(readFileSync(schemaSql, "utf8"));
     return;
   }
-  execSync("npx prisma db push", {
+  // Über die Migrationen statt "db push", damit auch die Trigger gegen Doppelbuchungen dabei sind
+  execSync("npx prisma migrate deploy", {
     stdio: "inherit",
     env: { ...process.env, DATABASE_URL: "file:./prisma/test.db" },
   });
