@@ -167,7 +167,7 @@ export async function reserviere(
   });
 }
 
-export type Buchungsergebnis = { ok: true; terminId: number } | { ok: false; grund: "nicht_gefunden" | "abgelaufen" | "ohne_freigabe" | "belegt" | "ausfall" };
+export type Buchungsergebnis = { ok: true; terminId: number } | { ok: false; grund: "nicht_gefunden" | "abgelaufen" | "gesperrt" | "ohne_freigabe" | "belegt" | "ausfall" };
 
 export async function bucheReservierung(db: Db, params: { reservierungId: string; patientId: number; jetzt: Date }): Promise<Buchungsergebnis> {
   const { reservierungId, patientId, jetzt } = params;
@@ -178,6 +178,12 @@ export async function bucheReservierung(db: Db, params: { reservierungId: string
     if (r.ablaufAm <= jetzt) {
       await tx.reservierung.delete({ where: { id: r.id } });
       return { ok: false as const, grund: "abgelaufen" as const };
+    }
+    // Die MFA kann die Person gesperrt haben, während die Reservierung lief (BR4)
+    const patient = await tx.patient.findUniqueOrThrow({ where: { id: patientId } });
+    if (patient.onlineGesperrt) {
+      await tx.reservierung.delete({ where: { id: r.id } });
+      return { ok: false as const, grund: "gesperrt" as const };
     }
     // Noch einmal prüfen: keine Abholung ohne Freigabe und nie zwei Abholungen für ein Rezept
     if (r.rezeptId !== null && !(await abholbaresRezept(tx as unknown as Db, patientId, r.rezeptId))) {

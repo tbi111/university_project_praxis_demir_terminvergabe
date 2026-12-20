@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { identifiziere } from "@/lib/buchung";
+import { bucheReservierung, identifiziere, reserviere } from "@/lib/buchung";
 import { entscheideSperre, markiereNoShow, nimmNoShowZurueck, offenePruefungen } from "@/lib/noshow";
 import { berlinZeitpunkt } from "@/lib/zeit";
 import { db, testdatenAnlegen } from "./testdaten";
@@ -94,5 +94,19 @@ describe("BR4 / W1: Drittes No-Show in zwölf Monaten markiert den Fall, gesperr
     expect((await db.termin.findUniqueOrThrow({ where: { id: dritter } })).status).toBe("gebucht");
     expect(await offenePruefungen(db)).toHaveLength(0);
     expect(await nimmNoShowZurueck(db, dritter)).toBe(false); // nichts mehr zurückzunehmen
+  });
+});
+
+describe("BR4: Eine Sperre gilt auch für eine schon begonnene Buchung", () => {
+  it("bucht nicht mehr, wenn die MFA während der Reservierung gesperrt hat", async () => {
+    const daten = await testdatenAnlegen();
+    const patientId = daten.anna.id;
+    const r = await reserviere(db, { patientId, arztId: daten.demir.id, terminartId: daten.arten.beratung.id, beginn: berlinZeitpunkt("2026-12-14", "08:00"), jetzt: JETZT });
+    if (!r.ok) throw new Error(r.grund);
+    await db.patient.update({ where: { id: patientId }, data: { onlineGesperrt: true } });
+
+    expect(await bucheReservierung(db, { reservierungId: r.reservierungId, patientId, jetzt: JETZT })).toEqual({ ok: false, grund: "gesperrt" });
+    expect(await db.termin.count()).toBe(0);
+    expect(await db.reservierung.count()).toBe(0);
   });
 });

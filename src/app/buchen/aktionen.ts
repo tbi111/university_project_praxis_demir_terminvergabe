@@ -59,6 +59,7 @@ export async function buchenAktion(formData: FormData) {
 
   const rezeptId = Number(formData.get("rezept")) || undefined;
   const ergebnis = await bucheReservierung(prisma, { reservierungId, patientId, jetzt: new Date() });
+  if (!ergebnis.ok && ergebnis.grund === "gesperrt") redirect("/buchen?gesperrt=1");
   if (!ergebnis.ok) redirect(rezeptId ? `/buchen/rezepte/${rezeptId}?fehler=${ergebnis.grund}` : `/buchen/termin?fehler=${ergebnis.grund}`);
   redirect(`/buchen/fertig?t=${ergebnis.terminId}`);
 }
